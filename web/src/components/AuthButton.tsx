@@ -68,7 +68,7 @@ export default function AuthButton() {
 
   return (
     <button className="btn btn--sync" onClick={handleLogin} disabled={syncing}>
-      {syncing ? '同期中…' : '☁ データを同期する'}
+      {syncing ? '同期中…' : 'データを同期'}
     </button>
   )
 }

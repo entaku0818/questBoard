@@ -48,12 +48,11 @@ export default function App() {
   }, [])
 
   return (
-    <div className={page === 'annual' ? 'app annual-app' : 'app'}>
+    <div className="app board-app">
       <header className="app-header">
         <div className="app-header-top">
           <div>
             <h1>QuestBoard</h1>
-
           </div>
           {page !== 'annual' && <AuthButton />}
         </div>
@@ -73,7 +72,7 @@ export default function App() {
 
       {page === 'annual' && <AnnualBoard />}
       {page === 'bucket' && (
-        <div className="page-content page-content--full page-content--bucket">
+        <div className="page-content page-content--bucket">
           <BucketList />
         </div>
       )}

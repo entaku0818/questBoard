@@ -274,6 +274,7 @@ export default function BucketList() {
   })
 
   const completedCount = items.filter((i) => i.status === '完了').length
+  const percent = items.length ? Math.round(completedCount * 100 / items.length) : 0
 
   function finishOnboarding() {
     localStorage.setItem('questboard-onboarding-done', 'true')
@@ -319,7 +320,6 @@ export default function BucketList() {
       <div className="onboarding">
         <div className="onboarding__inner">
           <div className="onboarding__hero">
-            <span className="onboarding__emoji">🪣</span>
             <h1 className="onboarding__title">死ぬまでにやりたいこと<br />100個書いてみよう</h1>
             <p className="onboarding__sub">
               細かいことは後で決めればいい。<br />まず思いつくままに書き出してみよう。
@@ -396,12 +396,12 @@ export default function BucketList() {
     {
       emoji: '🎲',
       title: 'ガチャでアイデアをゲット',
-      body: '「🎲 ガチャ」ボタンでやりたいことのアイデアをランダム提案。思いつかないときに使ってみよう！',
+      body: '「ガチャ」ボタンでやりたいことのアイデアをランダム提案。思いつかないときに使ってみよう！',
     },
     {
       emoji: '🎴',
       title: 'シェアカードでSNSに投稿',
-      body: '「🎴 シェアカード」でX・LINEにシェアできます。達成したら友達に自慢しよう！',
+      body: '「シェアカード」でX・LINEにシェアできます。達成したら友達に自慢しよう！',
     },
   ]
 
@@ -439,7 +439,7 @@ export default function BucketList() {
             className="btn btn--primary completion-banner__cta"
             onClick={() => { setShowShareModal(true); setCompletionBanner(null) }}
           >
-            🎴 シェアカードを見る
+            シェアカードを見る
           </button>
           <a
             className="btn btn--x-share completion-banner__cta"
@@ -453,12 +453,12 @@ export default function BucketList() {
           <button className="completion-banner__close" onClick={() => setCompletionBanner(null)}>✕</button>
         </div>
       )}
-      <div className="bucket-list__header">
-        <h2>やりたいことリスト</h2>
-        <p className="bucket-list__progress">
-          {completedCount} / {items.length} 達成
-        </p>
-      </div>
+      <h2>人生でやりたいこと</h2>
+      <section className="annual-summary">
+        <div><strong>{percent}%</strong>　{completedCount} / {items.length} 件達成</div>
+        <span>進行中 {items.filter(item => item.status === '進行中').length} 件</span>
+        <progress value={percent} max="100" aria-label="人生リストの達成率" />
+      </section>
 
       <div className="bucket-list__filters">
         <div className="bucket-list__filter-left">
@@ -467,14 +467,15 @@ export default function BucketList() {
               <button
                 key={s}
                 className={`btn btn--filter${filterStatus === s ? ' btn--active' : ''}`}
+                aria-pressed={filterStatus === s}
                 onClick={() => setFilterStatus(s)}
               >
                 {s}
               </button>
             ))}
           </div>
-          <select value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
-            <option>すべて</option>
+          <select aria-label="カテゴリ" value={filterCategory} onChange={(e) => setFilterCategory(e.target.value)}>
+            <option value="すべて">全カテゴリ</option>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
@@ -487,20 +488,20 @@ export default function BucketList() {
             const pool = unused.length > 0 ? unused : GACHA_ITEMS
             setGachaSuggestion(pool[Math.floor(Math.random() * pool.length)])
           }}>
-            🎲 ガチャ
+            ガチャ
           </button>
           <button className="btn" onClick={() => setShowShareModal(true)}>
-            🎴 シェアカード
+            シェアカード
           </button>
           <button className="btn" onClick={() => setShowStats((v) => !v)}>
-            📊 グラフ
+            グラフ
           </button>
           {user && (
             <button className="btn" onClick={() => {
               const url = `${window.location.origin}/share/${user.uid}`
               navigator.clipboard.writeText(url).then(() => showToast('共有リンクをコピーしました'))
             }}>
-              🔗 共有
+              共有
             </button>
           )}
         </div>
@@ -510,7 +511,7 @@ export default function BucketList() {
 
       {gachaSuggestion && (
         <div className="gacha-suggestion">
-          <span className="gacha-suggestion__label">🎲 こんなのどう？</span>
+          <span className="gacha-suggestion__label">こんなのどう？</span>
           <span className="gacha-suggestion__title">{gachaSuggestion.title}</span>
           <span className="gacha-suggestion__category">{gachaSuggestion.category}</span>
           <button className="btn btn--primary btn--sm" onClick={() => {
@@ -593,8 +594,8 @@ export default function BucketList() {
           {filtered.map((item) => (
             <li key={item.id} className={`bucket-list__item bucket-list__item--${item.status === '完了' ? 'done' : 'active'}`}>
               <div className="bucket-list__item-main">
-                <button className="bucket-list__status-btn" onClick={() => toggleStatus(item.id)} title="ステータスを変更">
-                  {item.status === '完了' ? '✅' : item.status === '進行中' ? '🔄' : '⬜'}
+                <button className="bucket-list__status-btn" onClick={() => toggleStatus(item.id)} aria-label={item.title + "のステータスを変更"} title="ステータスを変更">
+                  {item.status === '完了' ? '✓' : item.status === '進行中' ? '◐' : ''}
                 </button>
                 <div className="bucket-list__item-body" onClick={() => setExpandedId(expandedId === item.id ? null : item.id)} style={{ cursor: 'pointer' }}>
                   <span className="bucket-list__item-title" style={item.status === '完了' ? { textDecoration: 'line-through' } : undefined}>{item.title}</span>
@@ -603,7 +604,7 @@ export default function BucketList() {
                     <span className={`bucket-list__tag bucket-list__tag--status-${item.status === '完了' ? 'done' : item.status === '進行中' ? 'wip' : 'todo'}`}>
                       {item.status}
                     </span>
-                    {item.deadline && <span className="bucket-list__deadline">📅 {item.deadline}</span>}
+                    {item.deadline && <span className="bucket-list__deadline">{item.deadline}</span>}
                     {(item.actions ?? []).length > 0 && (
                       <span className="bucket-list__action-badge">
                         ⚡ {(item.actions ?? []).filter((a) => a.done).length}/{(item.actions ?? []).length}
@@ -613,16 +614,16 @@ export default function BucketList() {
                 </div>
                 <div className="bucket-list__item-actions">
                   <button className="btn btn--icon" onClick={() => setExpandedId(expandedId === item.id ? null : item.id)} title="アクションを見る">
-                    {expandedId === item.id ? '▲' : '▼'}
+                    {expandedId === item.id ? '−' : '＋'}
                   </button>
-                  <button className="btn btn--icon" onClick={() => handleEdit(item)} title="編集">✏️</button>
+                  <button className="btn btn--icon" onClick={() => handleEdit(item)} title="編集">編集</button>
                   {deletingId === item.id ? (
                     <span className="bucket-delete-confirm">
                       <button className="delete-confirm-yes" onClick={() => confirmDelete(item.id)}>削除</button>
                       <button className="delete-confirm-no" onClick={() => setDeletingId(null)}>戻る</button>
                     </span>
                   ) : (
-                    <button className="btn btn--icon" onClick={() => handleDelete(item.id)} title="削除">🗑️</button>
+                    <button className="btn btn--icon" onClick={() => handleDelete(item.id)} title="削除">削除</button>
                   )}
                 </div>
               </div>
@@ -633,7 +634,7 @@ export default function BucketList() {
                     {(item.actions ?? []).map((action) => (
                       <li key={action.id} className={`bucket-list__action-item ${action.done ? 'done' : ''}`}>
                         <button className="action-check-btn" onClick={() => toggleAction(item.id, action.id)}>
-                          {action.done ? '✅' : '⬜'}
+                          {action.done ? '☑' : '☐'}
                         </button>
                         <span className="action-text">{action.text}</span>
                         <button className="action-delete-btn" onClick={() => deleteAction(item.id, action.id)}>×</button>
@@ -666,7 +667,7 @@ export default function BucketList() {
         >
           <div className="modal-content">
             <div className="modal-header">
-              <h3>🎴 シェアカード</h3>
+              <h3>シェアカード</h3>
               <button className="modal-close-btn" onClick={() => setShowShareModal(false)} title="閉じる">✕</button>
             </div>
             <div className="modal-settings">
