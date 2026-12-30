@@ -64,7 +64,7 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
     {draft.review ? <>
       <h2>{draft.year}年の目標を確認</h2>
       <ul>{goals.map((title,i) => <li key={i}>{title}</li>)}</ul>
-      <p>ログインすると、目標を年間ボードに追加します。年間ボードと写真はこのブラウザにのみ保存され、人生リストはアカウントに同期されます。</p>
+      <p>ログインすると、目標を年間ボードに追加します。目標・感想・写真と人生リストはGoogleアカウントに同期されます。</p>
       <button className="primary" disabled={busy} onClick={finish}>
         {busy ? '処理中…' : auth.currentUser ? '年間ボードを開く' : 'Googleでログインして始める'}
       </button>

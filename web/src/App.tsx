@@ -10,6 +10,8 @@ import { doc, setDoc, getDoc, increment } from 'firebase/firestore'
 
 const AnnualBoard = dynamic(() => import('./components/AnnualBoard'), { ssr: false })
 
+const SyncedAnnualBoard = dynamic(() => import('./components/SyncedAnnualBoard'), { ssr: false })
+
 const STATS_KEY = 'questboard-stats'
 
 function todayStr() {
@@ -25,10 +27,12 @@ const PAGES = [
 export default function App() {
   const [page, setPage] = useState('annual')
 
+  const [uid, setUid] = useState<string>()
   const [stage, setStage] = useState<'loading' | 'welcome' | 'ready'>('loading')
 
   useEffect(() => {
     return onAuthStateChanged(auth, user => {
+      setUid(user?.uid)
       setStage(previous => {
         if (previous !== 'loading') return previous
         try {
@@ -82,7 +86,7 @@ export default function App() {
           <div>
             <h1>QuestBoard</h1>
           </div>
-          {page !== 'annual' && <AuthButton />}
+          <AuthButton />
         </div>
         <nav className="app-nav">
           {PAGES.map((p) => (
@@ -98,7 +102,7 @@ export default function App() {
         </nav>
       </header>
 
-      {page === 'annual' && <AnnualBoard />}
+      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid} uid={uid}/> : <AnnualBoard />)}
       {page === 'bucket' && (
         <div className="page-content page-content--bucket">
           <BucketList />

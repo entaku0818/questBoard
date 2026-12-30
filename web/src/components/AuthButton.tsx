@@ -7,6 +7,7 @@ import { auth, db, googleProvider } from '../lib/firebase'
 
 export default function AuthButton() {
   const [user, setUser] = useState<User | null>(null)
+  const [error, setError] = useState('')
   const [syncing, setSyncing] = useState(false)
 
   useEffect(() => {
@@ -16,9 +17,11 @@ export default function AuthButton() {
 
   async function handleLogin() {
     try {
+      setError('')
       const result = await signInWithPopup(auth, googleProvider)
       await syncToCloud(result.user)
     } catch (e) {
+      if (!auth.currentUser) setError('ログインできませんでした')
       console.error(e)
     }
   }
@@ -67,8 +70,8 @@ export default function AuthButton() {
   }
 
   return (
-    <button className="btn btn--sync" onClick={handleLogin} disabled={syncing}>
-      {syncing ? '同期中…' : 'データを同期'}
-    </button>
+    <>{error && <small role="alert">{error}</small>}<button className="btn btn--sync" onClick={handleLogin} disabled={syncing}>
+      {syncing ? '同期中…' : 'Googleでログイン'}
+    </button></>
   )
 }

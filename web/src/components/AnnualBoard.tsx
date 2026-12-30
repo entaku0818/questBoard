@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-type Goal = {
+export type Goal = {
   id: string
   year: number
   month: number
@@ -13,18 +13,19 @@ type Goal = {
 const key = 'questboard-annual-v1'
 const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 
-export default function AnnualBoard() {
+export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: (next: Goal[]) => boolean; status: string } }) {
   const now = new Date()
   const current = now.getFullYear()
   const [year, setYear] = useState(current)
-  const [data, setData] = useState<{ goals: Goal[], raw: string | null }>(() => {
+  const [local, setData] = useState<{ goals: Goal[], raw: string | null }>(() => {
     try {
-      const raw = typeof window === 'undefined' ? null : localStorage.getItem(key)
+      const raw = cloud || typeof window === 'undefined' ? null : localStorage.getItem(key)
       return { goals: JSON.parse(raw ?? '[]'), raw }
     } catch {
       return { goals: [], raw: null }
     }
   })
+  const data = cloud ?? local
   const [filter, setFilter] = useState(-1)
   const [review, setReview] = useState(false)
   const [draft, setDraft] = useState<Goal>()
@@ -41,7 +42,8 @@ export default function AnnualBoard() {
 
   function save(next: Goal[]) {
     try {
-      if (localStorage.getItem(key) !== data.raw) {
+      if (cloud) return cloud.save(next)
+      if (localStorage.getItem(key) !== local.raw) {
         setMessage('保存データを確認できません。ページを再読み込みしてください。')
         return false
       }
@@ -169,7 +171,7 @@ export default function AnnualBoard() {
           setMessage((year+1) + '年に引き継ぎました。')
         }
       }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
-      <p>年間ボードと写真はこのブラウザにのみ保存されます。</p>
+      <p>{cloud?.status ?? 'このブラウザに保存中。ログインすると目標・感想・写真を同期します。'}</p>
     </footer>
     {draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
       <form onSubmit={e => {

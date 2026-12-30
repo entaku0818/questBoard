@@ -20,7 +20,7 @@ test('入力後にだけログインを表示し、キャンセルと再読み�
   fireEvent.click(screen.getByText('次へ'))
   expect(signInWithPopup).not.toHaveBeenCalled()
   vi.mocked(signInWithPopup).mockRejectedValueOnce(new Error('cancelled'))
-  fireEvent.click(screen.getByText(/Google/))
+  fireEvent.click(screen.getByRole('button',{name:/Google/}))
   await screen.findByRole('alert')
   expect(finish).not.toHaveBeenCalled()
   expect(localStorage.getItem('questboard-annual-v1')).toBeNull()
@@ -28,7 +28,7 @@ test('入力後にだけログインを表示し、キャンセルと再読み�
   localStorage.setItem('questboard-annual-v1', JSON.stringify([{ title:'読書' }]))
   render(<GoalOnboarding onFinish={finish}/>)
   expect(screen.getByText('登山')).toBeVisible()
-  fireEvent.click(screen.getByText(/Google/))
+  fireEvent.click(screen.getByRole('button',{name:/Google/}))
   await waitFor(() => expect(finish).toHaveBeenCalledOnce())
   expect(JSON.parse(localStorage.getItem('questboard-annual-v1')!)).toEqual([
     {title:'読書'}, expect.objectContaining({ title:'登山', month:0 }),
