@@ -1,0 +1,50 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, expect, test, vi } from 'vitest'
+import { signInWithPopup } from 'firebase/auth'
+import GoalOnboarding from '../components/GoalOnboarding'
+
+vi.mock('firebase/auth', () => ({ signInWithPopup: vi.fn() }))
+vi.mock('../lib/firebase', () => ({ auth: { currentUser: null }, googleProvider: {} }))
+
+beforeEach(() => {
+  localStorage.clear()
+  vi.clearAllMocks()
+})
+
+test('入力後にだけログインを表示し、キャンセルと再読み込みを経ても既存の目標を残す', async () => {
+  const finish = vi.fn()
+  const view = render(<GoalOnboarding onFinish={finish}/>)
+  expect(screen.queryByText(/Google/)).toBeNull()
+  expect(screen.getByText('次へ')).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('目標 1'), { target:{value:'  登山  '} })
+  fireEvent.click(screen.getByText('次へ'))
+  expect(signInWithPopup).not.toHaveBeenCalled()
+  vi.mocked(signInWithPopup).mockRejectedValueOnce(new Error('cancelled'))
+  fireEvent.click(screen.getByText(/Google/))
+  await screen.findByRole('alert')
+  expect(finish).not.toHaveBeenCalled()
+  expect(localStorage.getItem('questboard-annual-v1')).toBeNull()
+  view.unmount()
+  localStorage.setItem('questboard-annual-v1', JSON.stringify([{ title:'読書' }]))
+  render(<GoalOnboarding onFinish={finish}/>)
+  expect(screen.getByText('登山')).toBeVisible()
+  fireEvent.click(screen.getByText(/Google/))
+  await waitFor(() => expect(finish).toHaveBeenCalledOnce())
+  expect(JSON.parse(localStorage.getItem('questboard-annual-v1')!)).toEqual([
+    {title:'読書'}, expect.objectContaining({ title:'登山', month:0 }),
+  ])
+  expect(localStorage.getItem('questboard-welcome-draft')).toBeNull()
+})
+
+test('複数の目標を確認画面から修正できる', () => {
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{ value:'旅行' }})
+  fireEvent.click(screen.getByText('＋ 目標を追加'))
+  fireEvent.change(screen.getByLabelText('目標 2'), {target:{ value:'読書' }})
+  fireEvent.click(screen.getByText('次へ'))
+  fireEvent.click(screen.getByText('目標を編集'))
+  fireEvent.click(screen.getByLabelText('目標 1 を削除'))
+  fireEvent.click(screen.getByText('次へ'))
+  expect(screen.getByText('読書')).toBeVisible()
+  expect(screen.queryByText('旅行')).toBeNull()
+})

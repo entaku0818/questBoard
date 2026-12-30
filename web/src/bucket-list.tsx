@@ -98,7 +98,7 @@ export default function BucketList() {
       if (raw) setItems(JSON.parse(raw))
     } catch { /* silent */ }
     const onboardingDone = localStorage.getItem('questboard-onboarding-done') === 'true'
-    setOnboarding(!onboardingDone)
+    setOnboarding(!onboardingDone && !auth.currentUser && !localStorage.getItem(STORAGE_KEY))
     if (onboardingDone && localStorage.getItem('questboard-tutorial-done') !== 'true') {
       setTutorialStep(0)
     }

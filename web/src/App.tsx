@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
+import GoalOnboarding from './components/GoalOnboarding'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
 import { auth, db } from './lib/firebase'
@@ -24,6 +25,25 @@ const PAGES = [
 export default function App() {
   const [page, setPage] = useState('annual')
 
+  const [stage, setStage] = useState<'loading' | 'welcome' | 'ready'>('loading')
+
+  useEffect(() => {
+    return onAuthStateChanged(auth, user => {
+      setStage(previous => {
+        if (previous !== 'loading') return previous
+        try {
+          if (localStorage.getItem('questboard-welcome-draft')) return 'welcome'
+          if (user || localStorage.getItem('questboard-onboarding-done') === 'true' ||
+              ['questboard-annual-v1', 'questboard-bucket-list'].some(key =>
+                JSON.parse(localStorage.getItem(key) ?? '[]').length > 0)) return 'ready'
+          return 'welcome'
+        } catch {
+          return 'ready'
+        }
+      })
+    })
+  }, [])
+
   // DAU記録: localStorage + Firestore（ログイン時）
   useEffect(() => {
     const today = todayStr()
@@ -46,6 +66,14 @@ export default function App() {
     })
     return unsub
   }, [])
+
+  if (stage !== 'ready') {
+    return <div className="app board-app">
+      <header className="app-header"><h1>QuestBoard</h1></header>
+      {stage === 'welcome' ? <GoalOnboarding onFinish={() => setStage('ready')} /> :
+        <p className="annual-empty" role="status">読み込み中…</p>}
+    </div>
+  }
 
   return (
     <div className="app board-app">
