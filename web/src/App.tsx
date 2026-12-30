@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import BucketList from './bucket-list'
-import Pyramid from './pyramid'
 import AuthButton from './components/AuthButton'
 import { auth, db } from './lib/firebase'
 import { onAuthStateChanged } from 'firebase/auth'
@@ -20,7 +19,6 @@ function todayStr() {
 const PAGES = [
   { key: 'annual', label: '年間ボード' },
   { key: 'bucket', label: '人生リスト' },
-  { key: 'pyramid', label: '目標ピラミッド' },
 ]
 
 export default function App() {
@@ -77,12 +75,6 @@ export default function App() {
       {page === 'bucket' && (
         <div className="page-content page-content--full page-content--bucket">
           <BucketList />
-        </div>
-      )}
-
-      {page === 'pyramid' && (
-        <div className="page-content page-content--pyramid">
-          <Pyramid />
         </div>
       )}
     </div>
