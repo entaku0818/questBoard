@@ -4,11 +4,11 @@ import GoogleAnalytics from '../src/components/GoogleAnalytics'
 export const metadata = {
   metadataBase: new URL('https://myquestboard.entaku.app'),
   title: 'QuestBoard — やりたいことリスト・バケツリスト管理アプリ',
-  description: '死ぬまでにやりたいこと、全部書き出してみよう。夢リストと日常TODOを一緒に管理。達成したらシェアしよう。',
+  description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
   keywords: 'やりたいことリスト,バケツリスト,TODO管理,目標管理,夢リスト,ライフリスト,人生目標,自己成長,タスク管理',
   openGraph: {
     title: 'QuestBoard — やりたいことリスト・バケツリスト管理',
-    description: '死ぬまでにやりたいこと、全部書き出してみよう。夢リストと日常TODOを一緒に管理。達成したらシェアしよう。',
+    description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
     type: 'website',
     url: 'https://myquestboard.entaku.app/',
     images: [{ url: '/api/og', width: 1200, height: 630 }],
@@ -18,7 +18,7 @@ export const metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'QuestBoard — やりたいことリスト・バケツリスト管理',
-    description: '死ぬまでにやりたいこと、全部書き出してみよう。夢リストと日常TODOを一緒に管理。達成したらシェアしよう。',
+    description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
     images: ['/api/og'],
   },
   alternates: {

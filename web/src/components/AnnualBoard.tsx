@@ -1,0 +1,196 @@
+import { useState } from 'react'
+
+type Goal = {
+  id: string
+  year: number
+  month: number
+  title: string
+  date?: string
+  note?: string
+  photo?: string
+}
+
+const key = 'questboard-annual-v1'
+const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
+
+export default function AnnualBoard() {
+  const now = new Date()
+  const current = now.getFullYear()
+  const [year, setYear] = useState(current)
+  const [data, setData] = useState<{ goals: Goal[], raw: string | null }>(() => {
+    try {
+      const raw = typeof window === 'undefined' ? null : localStorage.getItem(key)
+      return { goals: JSON.parse(raw ?? '[]'), raw }
+    } catch {
+      return { goals: [], raw: null }
+    }
+  })
+  const [filter, setFilter] = useState(-1)
+  const [review, setReview] = useState(false)
+  const [draft, setDraft] = useState<Goal>()
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const goals = data.goals.filter(g => g.year === year)
+  const done = goals.filter(g => g.date).sort((a,b) => b.date!.localeCompare(a.date!))
+  const percent = goals.length ? Math.round(done.length * 100 / goals.length) : 0
+  const start = Date.UTC(year, 0, 1)
+  const today = Date.UTC(current, now.getMonth(), now.getDate())
+  const days = Math.max(0, (Date.UTC(year+1, 0, 1) - Math.max(start, today)) / 86400000)
+  const visible = review ? done : goals.filter(g => filter < 0 || g.month === filter)
+  const pending = goals.filter(g => !g.date && !data.goals.some(n => n.id === g.id && n.year === year+1))
+
+  function save(next: Goal[]) {
+    try {
+      if (localStorage.getItem(key) !== data.raw) {
+        setMessage('保存データを確認できません。ページを再読み込みしてください。')
+        return false
+      }
+      const raw = JSON.stringify(next)
+      localStorage.setItem(key, raw)
+      setData({ goals: next, raw })
+      setMessage('')
+      return true
+    } catch {
+      setMessage('保存できませんでした。ブラウザの空き容量や保存設定を確認してください。')
+      return false
+    }
+  }
+
+  function update(goal: Goal) {
+    return save(data.goals.map(g => g.year === year && g.id === goal.id ? goal : g))
+  }
+
+  async function attach(file: File) {
+    setBusy(true)
+    setMessage('')
+    try {
+      const bitmap = await createImageBitmap(file)
+      const canvas = document.createElement('canvas')
+      const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height))
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale))
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale))
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      bitmap.close()
+      const photo = canvas.toDataURL('image/jpeg', 0.72)
+      setDraft(d => d && { ...d, photo })
+    } catch {
+      setMessage('写真を読み込めませんでした。別の画像を選んでください。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function download() {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1080
+    canvas.height = 1080
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#104f40'
+    ctx.fillRect(0,0,1080,1080)
+    ctx.fillStyle = 'white'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 56px sans-serif'
+    ctx.fillText(year + '年の振り返り',540,260)
+    ctx.font = 'bold 180px sans-serif'
+    ctx.fillText(percent + '%',540,555)
+    ctx.font = '48px sans-serif'
+    ctx.fillText(goals.length + '件のうち ' + done.length + '件達成',540,680)
+    ctx.fillText('QuestBoard',540,960)
+    const link = document.createElement('a')
+    link.download = 'QuestBoard-' + year + '.png'
+    link.href = canvas.toDataURL()
+    link.click()
+  }
+
+  return <main className="annual">
+    <div className="year-switch">
+      {[-1,1].map(step => <button key={step} aria-label={step < 0 ? '前年' : '翌年'}
+        disabled={year + step < 1000 || year + step > 9999}
+        onClick={() => { setYear(year+step); setFilter(-1); setMessage('') }}>
+        {step < 0 ? '‹' : '›'}</button>)}
+      <h2>{year}年のやりたいこと</h2>
+    </div>
+    <section className="annual-summary">
+      <div><strong>{percent}%</strong>　{done.length} / {goals.length} 件達成</div>
+      <span>{year < current ? '終了' : year === current ? '残り ' + days + ' 日' : '全 ' + days + ' 日'}</span>
+      <progress value={percent} max="100" aria-label="年間達成率"/>
+    </section>
+    <nav>
+      <button aria-pressed={!review} onClick={() => setReview(false)}>リスト</button>
+      <button aria-pressed={review} onClick={() => setReview(true)}>振り返り</button>
+    </nav>
+    {!review && <>
+      <form className="annual-add" onSubmit={e => {
+        e.preventDefault()
+        const form = e.currentTarget
+        const fields = new FormData(form)
+        const title = String(fields.get('title')).trim()
+        const month = Number(fields.get('month'))
+        if (title && save([...data.goals, { title, month, year, id: crypto.randomUUID() }])) {
+          form.reset()
+          if (filter !== month) setFilter(-1)
+        }
+      }}>
+        <input name="title" aria-label="やりたいこと" required maxLength={150} placeholder="やりたいことを入力"/>
+        <select key={year + '-' + filter} name="month" aria-label="予定月" defaultValue={Math.max(filter,0)}>
+          {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
+        </select>
+        <button className="primary">追加</button>
+      </form>
+      <div className="months">{['すべて', ...months].map((m,i) =>
+        <button key={m} aria-pressed={filter === i-1} onClick={() => setFilter(i-1)}>{m}</button>)}</div>
+    </>}
+    {message && <p role="alert">{message}</p>}
+    {!visible.length && <p className="annual-empty">{review ? '達成したことがここに並びます。' : filter < 0 ? 'まずは、今年やりたいことをひとつ。' : 'この月の予定はまだありません。'}</p>}
+    {visible.map(g => <article key={g.id}>
+      <button className="check" aria-label={g.title + (g.date ? 'の達成を取り消す' : 'を達成')} onClick={() => {
+        if (g.date) {
+          if (confirm('達成日・写真・感想を削除して未達成に戻しますか？')) update({ ...g, date: undefined, note: undefined, photo: undefined })
+        } else {
+          const date = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+          setDraft({ ...g, date })
+        }
+      }}>{g.date ? '✓' : ''}</button>
+      <button className="entry" onClick={() => setDraft(g)}>
+        <b>{g.title}</b>
+        {g.date && <small>{g.date} 達成</small>}
+        {review && g.note && <p>{g.note}</p>}
+      </button>
+      {g.photo && <button className="thumb" onClick={() => setDraft(g)}><img src={g.photo} alt="達成写真"/></button>}
+      <select aria-label={g.title + 'の予定月'} value={g.month} onChange={e => update({ ...g, month: Number(e.target.value) })}>
+        {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
+      </select>
+    </article>)}
+    <footer>
+      {review && goals.length > 0 && <button onClick={download}>年間達成カードを保存</button>}
+      {pending.length > 0 && year < 9999 && <button onClick={() => {
+        if (confirm('未達成の' + pending.length + '件を翌年にコピーしますか？ 元の予定は残ります。') &&
+          save([...data.goals, ...pending.map(g => ({ ...g, year: year+1 }))])) {
+          setMessage((year+1) + '年に引き継ぎました。')
+        }
+      }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
+      <p>年間ボードと写真はこのブラウザにのみ保存されます。</p>
+    </footer>
+    {draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
+      <form onSubmit={e => {
+        e.preventDefault()
+        if (draft.title.trim() && update({ ...draft, title: draft.title.trim() })) setDraft(undefined)
+      }}>
+        <h3>{draft.date !== undefined ? '達成の記録' : '予定を編集'}</h3>
+        <label>やりたいこと<input required maxLength={150} value={draft.title} onChange={e => setDraft({...draft,title:e.target.value})}/></label>
+        {draft.date !== undefined && <>
+          <label>達成日<input required type="date" value={draft.date} onChange={e => setDraft({...draft,date:e.target.value})}/></label>
+          <label>感想<textarea value={draft.note ?? ''} onChange={e => setDraft({...draft,note:e.target.value})}/></label>
+          <label>写真<input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) void attach(file) }}/></label>
+          {draft.photo && <><img src={draft.photo} alt="写真のプレビュー"/><button type="button" onClick={() => setDraft({...draft,photo:undefined})}>写真を外す</button></>}
+        </>}
+        {message && <p role="alert">{message}</p>}
+        <div>
+          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== year || g.id !== draft.id))) setDraft(undefined) }}>削除</button>
+          <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
+          <button className="primary" disabled={busy}>保存</button>
+        </div>
+      </form>
+    </dialog>}
+  </main>
+}

@@ -1,0 +1,44 @@
+import { beforeEach, expect, test, vi } from 'vitest'
+import { fireEvent, render, screen } from '@testing-library/react'
+import AnnualBoard from '../components/AnnualBoard'
+
+beforeEach(() => {
+  localStorage.clear()
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+})
+
+function add(title: string) {
+  fireEvent.change(screen.getByLabelText('やりたいこと'), { target: { value: title } })
+  fireEvent.click(screen.getByText('追加'))
+}
+
+test('月の変更を保存して再表示できる', () => {
+  const view = render(<AnnualBoard />)
+  add('観戦')
+  fireEvent.change(screen.getByLabelText('観戦の予定月'), { target: { value: '3' } })
+  view.unmount()
+  render(<AnnualBoard />)
+  expect(screen.getByLabelText('観戦の予定月')).toHaveValue('3')
+  fireEvent.click(screen.getByRole('button', { name:'4月' }))
+  expect(screen.queryByText('観戦')).toBeNull()
+})
+
+test('感想を振り返り、未達成の項目だけを一度引き継ぐ', () => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true)
+  render(<AnnualBoard />)
+  add('旅行')
+  add('読書')
+  fireEvent.click(screen.getByLabelText('旅行を達成'))
+  fireEvent.change(screen.getByLabelText('感想'), { target: { value:'楽しかった' } })
+  fireEvent.click(screen.getByText('保存'))
+  fireEvent.click(screen.getByText('振り返り'))
+  expect(screen.getByText('楽しかった')).toBeVisible()
+  expect(screen.getByText('50%')).toBeVisible()
+  fireEvent.click(screen.getByText('未達成の1件を翌年に引き継ぐ'))
+  expect(screen.queryByText('未達成の1件を翌年に引き継ぐ')).toBeNull()
+  fireEvent.click(screen.getByLabelText('翌年'))
+  fireEvent.click(screen.getByText('リスト'))
+  expect(screen.getByText('読書')).toBeVisible()
+  expect(screen.queryByText('旅行')).toBeNull()
+  vi.restoreAllMocks()
+})

@@ -1,11 +1,14 @@
 'use client'
 import { useState, useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import BucketList from './bucket-list'
 import Pyramid from './pyramid'
 import AuthButton from './components/AuthButton'
 import { auth, db } from './lib/firebase'
 import { onAuthStateChanged } from 'firebase/auth'
 import { doc, setDoc, getDoc, increment } from 'firebase/firestore'
+
+const AnnualBoard = dynamic(() => import('./components/AnnualBoard'), { ssr: false })
 
 const STATS_KEY = 'questboard-stats'
 
@@ -15,12 +18,13 @@ function todayStr() {
 }
 
 const PAGES = [
-  { key: 'bucket', label: '🪣 やりたいこと' },
-  { key: 'pyramid', label: '🔺 目標ピラミッド' },
+  { key: 'annual', label: '年間ボード' },
+  { key: 'bucket', label: '人生リスト' },
+  { key: 'pyramid', label: '目標ピラミッド' },
 ]
 
 export default function App() {
-  const [page, setPage] = useState('bucket')
+  const [page, setPage] = useState('annual')
 
   // DAU記録: localStorage + Firestore（ログイン時）
   useEffect(() => {
@@ -46,14 +50,14 @@ export default function App() {
   }, [])
 
   return (
-    <div className="app">
+    <div className={page === 'annual' ? 'app annual-app' : 'app'}>
       <header className="app-header">
         <div className="app-header-top">
           <div>
-            <h1>🪣 やりたいことボード</h1>
-            <p className="app-subtitle">死ぬまでにやりたいことを、今日の行動に変えよう</p>
+            <h1>QuestBoard</h1>
+
           </div>
-          <AuthButton />
+          {page !== 'annual' && <AuthButton />}
         </div>
         <nav className="app-nav">
           {PAGES.map((p) => (
@@ -69,6 +73,7 @@ export default function App() {
         </nav>
       </header>
 
+      {page === 'annual' && <AnnualBoard />}
       {page === 'bucket' && (
         <div className="page-content page-content--full page-content--bucket">
           <BucketList />
