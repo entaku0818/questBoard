@@ -42,3 +42,22 @@ test('感想を振り返り、未達成の項目だけを一度引き継ぐ', ()
   expect(screen.queryByText('旅行')).toBeNull()
   vi.restoreAllMocks()
 })
+
+test('先月は予定月ではなく達成日で集計し、年をまたぐ記録を表示できる', () => {
+  const now = new Date()
+  const last = new Date(now.getFullYear(),now.getMonth()-1,1)
+  const previous = last.getFullYear()+'-'+String(last.getMonth()+1).padStart(2,'0')+'-10'
+  localStorage.setItem('questboard-annual-v1',JSON.stringify([
+    {id:'a',title:'読了',year:now.getFullYear()-1,month:0,date:previous},
+    {id:'b',title:'予定のみ',year:now.getFullYear(),month:last.getMonth()+1},
+  ]))
+  render(<AnnualBoard/>)
+  fireEvent.click(screen.getByText('振り返り'))
+  fireEvent.click(screen.getByText('先月'))
+  expect(screen.getByRole('img')).toHaveAccessibleName(/1件達成。読了/)
+  expect(screen.queryByText('予定のみ')).toBeNull()
+  fireEvent.click(screen.getByLabelText('目標名を隠す'))
+  expect(screen.getByRole('img')).not.toHaveAccessibleName(/読了/)
+  fireEvent.click(screen.getByText('今月'))
+  expect(screen.getByRole('img')).toHaveAccessibleName(/0件達成/)
+})

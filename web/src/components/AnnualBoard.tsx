@@ -1,3 +1,4 @@
+import ReviewImage from './ReviewImage'
 import { useState } from 'react'
 
 export type Goal = {
@@ -37,7 +38,16 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
   const start = Date.UTC(year, 0, 1)
   const today = Date.UTC(current, now.getMonth(), now.getDate())
   const days = Math.max(0, (Date.UTC(year+1, 0, 1) - Math.max(start, today)) / 86400000)
-  const visible = review ? done : goals.filter(g => filter < 0 || g.month === filter)
+  const [month, setMonth] = useState(0)
+  const period = year + '-' + String(month).padStart(2,'0')
+  const records = month ? data.goals.filter(g => g.date?.startsWith(period + '-'))
+    .sort((a,b) => b.date!.localeCompare(a.date!)) : done
+  function recent(offset:number) {
+    const date = new Date(current,now.getMonth()+offset,1)
+    setYear(date.getFullYear())
+    setMonth(date.getMonth()+1)
+  }
+  const visible = review ? records : goals.filter(g => filter < 0 || g.month === filter)
   const pending = goals.filter(g => !g.date && !data.goals.some(n => n.id === g.id && n.year === year+1))
 
   function save(next: Goal[]) {
@@ -59,7 +69,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
   }
 
   function update(goal: Goal) {
-    return save(data.goals.map(g => g.year === year && g.id === goal.id ? goal : g))
+    return save(data.goals.map(g => g.year === goal.year && g.id === goal.id ? goal : g))
   }
 
   async function attach(file: File) {
@@ -82,28 +92,6 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
     }
   }
 
-  function download() {
-    const canvas = document.createElement('canvas')
-    canvas.width = 1080
-    canvas.height = 1080
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#104f40'
-    ctx.fillRect(0,0,1080,1080)
-    ctx.fillStyle = 'white'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 56px sans-serif'
-    ctx.fillText(year + '年の振り返り',540,260)
-    ctx.font = 'bold 180px sans-serif'
-    ctx.fillText(percent + '%',540,555)
-    ctx.font = '48px sans-serif'
-    ctx.fillText(goals.length + '件のうち ' + done.length + '件達成',540,680)
-    ctx.fillText('QuestBoard',540,960)
-    const link = document.createElement('a')
-    link.download = 'QuestBoard-' + year + '.png'
-    link.href = canvas.toDataURL()
-    link.click()
-  }
-
   return <main className="annual">
     <div className="year-switch">
       {[-1,1].map(step => <button key={step} aria-label={step < 0 ? '前年' : '翌年'}
@@ -121,6 +109,20 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
       <button aria-pressed={!review} onClick={() => setReview(false)}>リスト</button>
       <button aria-pressed={review} onClick={() => setReview(true)}>振り返り</button>
     </nav>
+    {review && <section className="review-period">
+      <div>
+        <button aria-pressed={!month} onClick={() => setMonth(0)}>年間</button>
+        <button onClick={() => recent(0)}>今月</button>
+        <button onClick={() => recent(-1)}>先月</button>
+        <select aria-label="振り返る月" value={month} onChange={e => setMonth(Number(e.target.value))}>
+          {months.map((m,i) => <option key={i} value={i}>{i ? year+'年'+m : year+'年全体'}</option>)}
+        </select>
+      </div>
+      <ReviewImage heading={year+'年'+(month ? months[month] : '')+'の振り返り'}
+        count={records.length} total={month ? undefined : goals.length}
+        titles={records.map(g => g.title)}/>
+      <h3>{month ? months[month]+'に達成したこと' : '年間の達成記録'} · {records.length}件</h3>
+    </section>}
     {!review && <>
       <form className="annual-add" onSubmit={e => {
         e.preventDefault()
@@ -144,7 +146,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
     </>}
     {message && <p role="alert">{message}</p>}
     {!visible.length && <p className="annual-empty">{review ? '達成したことがここに並びます。' : filter < 0 ? 'まずは、今年やりたいことをひとつ。' : 'この月の予定はまだありません。'}</p>}
-    {visible.map(g => <article key={g.id}>
+    {visible.map(g => <article key={g.year + g.id}>
       <button className="check" aria-label={g.title + (g.date ? 'の達成を取り消す' : 'を達成')} onClick={() => {
         if (g.date) {
           if (confirm('達成日・写真・感想を削除して未達成に戻しますか？')) update({ ...g, date: undefined, note: undefined, photo: undefined })
@@ -164,7 +166,6 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
       </select>
     </article>)}
     <footer>
-      {review && goals.length > 0 && <button onClick={download}>年間達成カードを保存</button>}
       {pending.length > 0 && year < 9999 && <button onClick={() => {
         if (confirm('未達成の' + pending.length + '件を翌年にコピーしますか？ 元の予定は残ります。') &&
           save([...data.goals, ...pending.map(g => ({ ...g, year: year+1 }))])) {
@@ -188,7 +189,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
         </>}
         {message && <p role="alert">{message}</p>}
         <div>
-          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== year || g.id !== draft.id))) setDraft(undefined) }}>削除</button>
+          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id))) setDraft(undefined) }}>削除</button>
           <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
           <button className="primary" disabled={busy}>保存</button>
         </div>

@@ -2288,3 +2288,22 @@ button:hover { background: var(--accent-hover); }
   .board-app .auth-name { display:none; }
   .board-app .btn--sync { font-size:12px; padding:8px; }
 }
+
+.review-period { margin-top:18px; }
+.review-period > div:first-child,.review-image > div { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+.review-period > div:first-child { justify-content:flex-start; }
+.review-period h3 { margin:26px 0 8px; font-size:16px; }
+.review-image { width:100%; display:grid; grid-template-columns:minmax(0,1fr); justify-items:center; gap:14px; margin:22px auto; }
+.review-image canvas { width:min(100%,360px); height:auto; border-radius:18px; border:1px solid var(--border); }
+.review-image label,.review-image small,.share-card-wrapper small { color:var(--text-muted); font-size:13px; }
+.review-image input { accent-color:var(--accent); vertical-align:middle; }
+.review-image button { cursor:pointer; background:white; color:var(--text); padding:10px 12px; border:1px solid var(--border); border-radius:10px; font-size:14px; }
+.review-image button.primary { background:var(--accent); color:white; }
+.review-image button:disabled { opacity:.5; }
+.share-card-wrapper .review-image { margin:0; }
+.share-card-wrapper .share-action-btn { font-size:13px; padding:8px 10px; }
+.share-card-wrapper .share-card-actions { gap:6px; }
+@media(max-width:440px) {
+  .review-period > div:first-child { gap:4px; }
+  .review-period > div:first-child button { padding-inline:8px; }
+}
