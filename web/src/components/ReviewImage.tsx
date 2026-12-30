@@ -31,42 +31,87 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
       ctx.font = 'bold ' + size + 'px system-ui, sans-serif'
       ctx.fillStyle = ink
       const chars = Array.from(value)
-      while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop()
+      if (ctx.measureText(value).width > width) {
+        while (chars.length && ctx.measureText(chars.join('') + '…').width > width) chars.pop()
+      }
       ctx.fillText(chars.join('') + (chars.length < Array.from(value).length ? '…' : ''),x,y)
     }
-    ctx.fillStyle = '#fffdfa'
+    const fill = (path:string, ink:string) => {
+      ctx.fillStyle = ink
+      ctx.fill(new Path2D(path))
+    }
+    const stroke = (path:string, ink:string, width:number) => {
+      ctx.strokeStyle = ink
+      ctx.lineWidth = width
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      ctx.stroke(new Path2D(path))
+    }
+    const sky = ctx.createLinearGradient(0,0,0,900)
+    sky.addColorStop(0,'#ffffff')
+    sky.addColorStop(1,'#fff8e6')
+    ctx.fillStyle = sky
     ctx.fillRect(0,0,1080,1080)
-    ctx.fillStyle = color + '0e'
+    const tint = ctx.createLinearGradient(0,0,0,860)
+    tint.addColorStop(0,color+'12')
+    tint.addColorStop(1,color+'00')
+    ctx.fillStyle = tint
     ctx.fillRect(0,0,1080,1080)
-    text('QuestBoard',70,94,40)
-    text(sample ? 'SAMPLE' : 'MY JOURNAL',769,90,30)
-    text(heading,70,208,58)
-    text(String(count),62,398,185)
-    const numberWidth = ctx.measureText(String(count)).width
-    text(total === undefined ? '件達成' : '/ ' + total + ' 件達成',90+numberWidth,389,54)
+
+    // Keep the OGP landscape in its original 1200 × 630 coordinates below the title.
+    ctx.save()
+    ctx.translate(0,513)
+    ctx.scale(.9,.9)
+    const sun = ctx.createLinearGradient(0,115,0,379)
+    sun.addColorStop(0,'#ffd474')
+    sun.addColorStop(1,'#ff9b44')
+    for (const radius of [167,132]) {
+      ctx.fillStyle = radius === 167 ? '#ffdf893d' : sun
+      ctx.beginPath()
+      ctx.arc(1000,247,radius,0,Math.PI*2)
+      ctx.fill()
+    }
+    fill('M440 558Q720 360 799 350T1027 278T1210 201V630H440Z',color+'45')
+    fill('M0 504Q200 426 426 499T811 423T1200 302V630H0Z',color+'70')
+    fill('M0 571Q269 478 474 542C750 621 799 293 1034 292Q1102 292 1200 330V630H0Z',color+'b0')
+    fill('M1034 292C866 343 1099 361 971 419S784 476 915 577L749 590C682 449 949 438 983 380S878 339 1034 292Z','#ffe1a4')
+    stroke('M1034 292V193','#124f43',6)
+    fill('M1037 195q19 -6 39 4t42 3l-12 22 9 18q-21 7 -42 -3t-36 -4Z','#d95537')
+    for (const [x,y,scale] of [[1140,323,1.4],[1094,364,.92],[1188,286,2]]) {
+      ctx.save()
+      ctx.translate(x,y)
+      ctx.scale(scale,scale)
+      fill('M0 0l-10 23h5l-10 18h7l-13 22h18v10h6V63h18L8 41h7L5 23h5Z',color)
+      ctx.restore()
+    }
+    fill('M0 494C244 427 460 650 800 558Q1007 505 1200 382V630H0Z',color)
+    fill('M0 563Q189 500 424 567T807 592T1200 488V630H0Z','#001b2545')
+    ctx.restore()
+    stroke('M795 549q14 -3 24 9q4 -15 21 -20M850 503q9 -2 17 6q5 -10 14 -12M897 575q12 -4 18 5q6 -12 16 -11',color,4)
+
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.roundRect(72,68,60,60,18)
+    ctx.fill()
+    stroke('M87 98l11 11 20 -23','white',7)
+    text('QuestBoard',150,115,48)
+    if (sample) text('SAMPLE',857,109,30)
+    text(heading,70,242,65,color,940)
+    const digits = String(count)
+    const size = Math.min(154, 740 / (digits.length + String(total ?? '').length + 2))
+    text(digits,65,413,size)
+    const numberWidth = ctx.measureText(digits).width
+    text(total === undefined ? '件達成' : '/ ' + total + ' 件達成',88+numberWidth,408,Math.min(50,size*.62))
     if (total) {
-      ctx.fillStyle = color+'25'
-      ctx.fillRect(70,449,940,12)
-      ctx.fillStyle = color
-      ctx.fillRect(70,449,940*count/total,12)
+      text(Math.round(100*count/total)+'%',780,408,76,color,245)
+      stroke('M79 460H1001',color+'24',16)
+      if (count) stroke('M79 460H'+(79+922*count/total),color,16)
     }
     entries.forEach((entry,i) => {
-      text('✓',74,550+i*78,42)
-      text(entry,144,550+i*78,42,'#243333',864)
+      const y = (total ? 568 : 520)+i*77
+      stroke('M79 '+(y-14)+'l10 10 20 -24',color,6)
+      text(entry,135,y,40,'#243333',595)
     })
-    // Layered landscape, drawn at export resolution in the selected palette.
-    ctx.fillStyle = '#f6b958'
-    ctx.beginPath()
-    ctx.arc(845,918,86,0,Math.PI*2)
-    ctx.fill()
-    for (const [path,alpha] of [
-      ['M0 866 Q180 768 431 924 T1080 848','40'],
-      ['M0 984 Q220 839 437 972 C768 1076 811 790 1080 920','88'],
-      ['M0 932 C339 1122 722 865 1080 1005','ff'],
-    ]) {
-      ctx.fillStyle = color+alpha
-      ctx.fill(new Path2D(path+' L1080 1080 H0 Z'))
-    }
     if (!sample) {
       surface.toBlob(blob => {
         if (active && blob) setFile({id, file:new File([blob],'QuestBoard-'+heading+'.png',{type:'image/png'})})
