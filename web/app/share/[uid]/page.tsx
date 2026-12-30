@@ -41,12 +41,13 @@ export async function generateMetadata({ params }: { params: Promise<{ uid: stri
   return {
     title,
     description,
+    alternates: { canonical: `/share/${uid}` },
     openGraph: {
       title,
       description,
       type: 'website',
       url: `https://myquestboard.entaku.app/share/${uid}`,
-      images: [{ url: ogImageUrl, width: 1200, height: 630 }],
+      images: [{ url: ogImageUrl, width: 1200, height: 630, alt: title }],
       locale: 'ja_JP',
       siteName: 'QuestBoard',
     },

@@ -28,6 +28,8 @@ dist-ssr
 
 # Screenshots and memory (local only)
 *.png
+!web/public/og-questboard.png
+!web/public/og-progress.png
 memory/
 .env*.local
 

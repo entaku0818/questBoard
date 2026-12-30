@@ -7,19 +7,19 @@ export const metadata = {
   description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
   keywords: 'やりたいことリスト,バケツリスト,TODO管理,目標管理,夢リスト,ライフリスト,人生目標,自己成長,タスク管理',
   openGraph: {
-    title: 'QuestBoard — やりたいことリスト・バケツリスト管理',
+    title: 'QuestBoard — 今年、やりたいこと。ひとつずつ、叶えよう。',
     description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
     type: 'website',
     url: 'https://myquestboard.entaku.app/',
-    images: [{ url: '/api/og', width: 1200, height: 630 }],
+    images: [{ url: '/og-questboard.png', width: 1200, height: 630, type: 'image/png', alt: 'QuestBoard — 今年、やりたいこと。ひとつずつ、叶えよう。' }],
     locale: 'ja_JP',
     siteName: 'QuestBoard',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'QuestBoard — やりたいことリスト・バケツリスト管理',
+    title: 'QuestBoard — 今年、やりたいこと。ひとつずつ、叶えよう。',
     description: '今年のやりたいことを月ごとに計画。達成したら写真と感想を残して、1年を振り返ろう。',
-    images: ['/api/og'],
+    images: ['/og-questboard.png'],
   },
   alternates: {
     canonical: 'https://myquestboard.entaku.app/',
