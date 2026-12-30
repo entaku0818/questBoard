@@ -1,5 +1,6 @@
 'use client'
 
+import ThemePicker from './ThemePicker'
 import { useState } from 'react'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase'
@@ -81,6 +82,8 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
             onClick={() => change({ ...draft, titles:draft.titles.filter((_,j) => i !== j) })}>×</button>}
         </div>)}
         <button type="button" onClick={() => change({ ...draft, titles:[...draft.titles, ''] })}>＋ 目標を追加</button>
+        <label>テーマカラー</label>
+        <ThemePicker />
         <button className="primary" disabled={!goals.length}>次へ</button>
       </form>
     </>}

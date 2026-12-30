@@ -1,6 +1,8 @@
 'use client'
 import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
+import ThemePicker, { Theme, themes } from './components/ThemePicker'
+import type { CSSProperties } from 'react'
 import GoalOnboarding from './components/GoalOnboarding'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
@@ -27,11 +29,20 @@ const PAGES = [
 export default function App() {
   const [page, setPage] = useState('annual')
 
+  const [color, setColor] = useState(themes[0].color)
+  function select(next: string) {
+    setColor(next)
+    try { localStorage.setItem('questboard-theme', next) } catch { /* session only */ }
+  }
   const [uid, setUid] = useState<string>()
   const [stage, setStage] = useState<'loading' | 'welcome' | 'ready'>('loading')
 
   useEffect(() => {
     return onAuthStateChanged(auth, user => {
+      try {
+        const stored = localStorage.getItem('questboard-theme')
+        if (themes.some(t => t.color === stored)) setColor(stored)
+      } catch { /* default palette */ }
       setUid(user?.uid)
       setStage(previous => {
         if (previous !== 'loading') return previous
@@ -71,23 +82,12 @@ export default function App() {
     return unsub
   }, [])
 
-  if (stage !== 'ready') {
-    return <div className="app board-app">
-      <header className="app-header"><h1>QuestBoard</h1></header>
-      {stage === 'welcome' ? <GoalOnboarding onFinish={() => setStage('ready')} /> :
-        <p className="annual-empty" role="status">読み込み中…</p>}
-    </div>
-  }
-
   return (
-    <div className="app board-app">
+    <Theme.Provider value={{ color, select }}>
+    <div className="app board-app" style={{ '--accent':color } as CSSProperties}>
       <header className="app-header">
-        <div className="app-header-top">
-          <div>
-            <h1>QuestBoard</h1>
-          </div>
-          <AuthButton />
-        </div>
+        <h1>QuestBoard</h1>
+        {stage === 'ready' && <>
         <nav className="app-nav">
           {PAGES.map((p) => (
             <button
@@ -100,7 +100,12 @@ export default function App() {
             </button>
           ))}
         </nav>
+        <div className="app-header-top"><ThemePicker /><AuthButton /></div>
+        </>}
       </header>
+      {stage === 'loading' && <p className="annual-empty" role="status">読み込み中…</p>}
+      {stage === 'welcome' && <GoalOnboarding onFinish={() => setStage('ready')} />}
+      {stage === 'ready' && <>
 
       {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid} uid={uid}/> : <AnnualBoard />)}
       {page === 'bucket' && (
@@ -108,6 +113,8 @@ export default function App() {
           <BucketList />
         </div>
       )}
+      </>}
     </div>
+    </Theme.Provider>
   )
 }
