@@ -48,3 +48,10 @@ test('複数の目標を確認画面から修正できる', () => {
   expect(screen.getByText('読書')).toBeVisible()
   expect(screen.queryByText('旅行')).toBeNull()
 })
+
+test('初回に年間の流れとテーマ、月別・年間の作例を表示する', () => {
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  expect(screen.getByText('年末にまとめる')).toBeVisible()
+  expect(screen.getByRole('group',{name:'テーマカラー'})).toBeVisible()
+  expect(screen.getAllByRole('img')).toHaveLength(2)
+})

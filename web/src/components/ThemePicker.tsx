@@ -8,7 +8,7 @@ export const themes = [
   { name:'桜', color:'#a23b63' },
 ]
 
-export const Theme = createContext({ color:themes[0].color, select: (_color:string) => {} })
+export const Theme = createContext<{ color:string; select:(color:string) => void }>({ color:themes[0].color, select: () => {} })
 
 export default function ThemePicker() {
   const { color, select } = useContext(Theme)
