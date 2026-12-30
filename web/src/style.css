@@ -2327,3 +2327,10 @@ button:hover { background: var(--accent-hover); }
   .annual.welcome-intro { grid-template-columns:minmax(0,1fr); max-width:520px; gap:28px; margin-top:26px; }
   .welcome-steps h2 { font-size:clamp(18px,5.3vw,26px); }
 }
+
+.board-app .welcome-dialog {
+  width:100%; height:100dvh; max-width:none; max-height:none;
+  border:0; color:inherit; background:var(--bg); overscroll-behavior:contain;
+}
+.welcome-dialog .app-header { position:sticky; top:0; z-index:1; flex-direction:row; align-items:center; }
+body:has(.welcome-dialog[open]) { overflow:hidden; }

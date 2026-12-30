@@ -27,6 +27,8 @@ const PAGES = [
 ]
 
 export default function App() {
+  const [replay, setReplay] = useState(false)
+  const [revision, setRevision] = useState(0)
   const [page, setPage] = useState('annual')
 
   const [color, setColor] = useState(themes[0].color)
@@ -99,6 +101,7 @@ export default function App() {
               {p.label}
             </button>
           ))}
+          <button className="app-nav-btn" aria-haspopup="dialog" onClick={() => setReplay(true)}>使い方</button>
         </nav>
         <div className="app-header-top"><ThemePicker /><AuthButton /></div>
         </>}
@@ -107,7 +110,12 @@ export default function App() {
       {stage === 'welcome' && <GoalOnboarding onFinish={() => setStage('ready')} />}
       {stage === 'ready' && <>
 
-      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid} uid={uid}/> : <AnnualBoard />)}
+      {replay && <GoalOnboarding onDismiss={() => setReplay(false)} onFinish={() => {
+        setReplay(false)
+        setRevision(n => n + 1)
+        setPage('annual')
+      }} />}
+      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid + ':' + revision} uid={uid}/> : <AnnualBoard key={revision} />)}
       {page === 'bucket' && (
         <div className="page-content page-content--bucket">
           <BucketList />

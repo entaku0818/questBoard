@@ -55,3 +55,22 @@ test('初回に年間の流れとテーマ、月別・年間の作例を表示�
   expect(screen.getByRole('group',{name:'テーマカラー'})).toBeVisible()
   expect(screen.getAllByRole('img')).toHaveLength(2)
 })
+
+test('使い方を何度開いて閉じても初回設定や目標を変更しない', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  const close = vi.fn()
+  const finish = vi.fn()
+  localStorage.setItem('questboard-annual-v1','[{"title":"既存"}]')
+  for (let i=0; i<2; i++) {
+    const view = render(<GoalOnboarding onFinish={finish} onDismiss={close}/>)
+    expect(screen.getByLabelText('目標 1')).toHaveValue('')
+    fireEvent.change(screen.getByLabelText('目標 1'),{target:{value:'旅行'}})
+    fireEvent.click(screen.getByText('次へ'))
+    fireEvent.click(screen.getByText('閉じる ×'))
+    view.unmount()
+  }
+  expect(close).toHaveBeenCalledTimes(2)
+  expect(finish).not.toHaveBeenCalled()
+  expect(localStorage.getItem('questboard-welcome-draft')).toBeNull()
+  expect(localStorage.getItem('questboard-annual-v1')).toBe('[{"title":"既存"}]')
+})

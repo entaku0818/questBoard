@@ -10,9 +10,9 @@ const draftKey = 'questboard-welcome-draft'
 const annualKey = 'questboard-annual-v1'
 type Draft = { year: number; titles: string[]; review: boolean }
 
-export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
+export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () => void; onDismiss?: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => {
-    const raw = localStorage.getItem(draftKey)
+    const raw = onDismiss ? null : localStorage.getItem(draftKey)
     return raw ? JSON.parse(raw) : { year: new Date().getFullYear(), titles: [''], review: false }
   })
   const [busy, setBusy] = useState(false)
@@ -28,7 +28,7 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
     if (!goals.length) return
     const next = { ...draft, titles: goals, review: true }
     try {
-      localStorage.setItem(draftKey, JSON.stringify(next))
+      if (!onDismiss) localStorage.setItem(draftKey, JSON.stringify(next))
       change(next)
     } catch {
       setError('目標を保存できません。ブラウザの保存設定や空き容量をご確認ください。')
@@ -52,7 +52,7 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
       }))
       localStorage.setItem('questboard-onboarding-done', 'true')
       localStorage.setItem(annualKey, JSON.stringify([...existing, ...additions]))
-      localStorage.removeItem(draftKey)
+      if (!onDismiss) localStorage.removeItem(draftKey)
       onFinish()
     } catch {
       setBusy(false)
@@ -60,7 +60,7 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
     }
   }
 
-  return <main className={draft.review ? 'annual welcome' : 'annual welcome welcome-intro'}>
+  const content = <main className={draft.review ? 'annual welcome' : 'annual welcome welcome-intro'}>
     <section className="welcome-steps">
     <span>STEP {draft.review ? 2 : 1} / 2</span>
     <progress aria-label="初期設定" value={draft.review ? 2 : 1} max={2}/>
@@ -69,7 +69,7 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
       <ul>{goals.map((title,i) => <li key={i}>{title}</li>)}</ul>
       <p>ログインすると、目標を年間ボードに追加します。目標・感想・写真と人生リストはGoogleアカウントに同期されます。</p>
       <button className="primary" disabled={busy} onClick={finish}>
-        {busy ? '処理中…' : auth.currentUser ? '年間ボードを開く' : 'Googleでログインして始める'}
+        {busy ? '処理中…' : auth.currentUser ? '年間ボードに追加する' : 'Googleでログインして始める'}
       </button>
       <button disabled={busy} onClick={() => change({ ...draft, review:false })}>目標を編集</button>
     </> : <>
@@ -108,4 +108,15 @@ export default function GoalOnboarding({ onFinish }: { onFinish: () => void }) {
       <small>月別・年間のシェア画像例</small>
     </aside>}
   </main>
+
+  if (!onDismiss) return content
+  return <dialog className="welcome-dialog" aria-label="QuestBoardの使い方"
+    ref={node => { if (node && !node.open) node.showModal() }}
+    onCancel={event => { event.preventDefault(); if (!busy) onDismiss() }}>
+    <header className="app-header">
+      <h1>QuestBoard</h1>
+      <button className="app-nav-btn" disabled={busy} onClick={onDismiss}>閉じる ×</button>
+    </header>
+    {content}
+  </dialog>
 }
