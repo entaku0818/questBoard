@@ -1,3 +1,4 @@
+import BoardLoading from './BoardLoading'
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, runTransaction, writeBatch } from 'firebase/firestore'
 import { db } from '../lib/firebase'
@@ -74,6 +75,6 @@ export default function SyncedAnnualBoard({ uid }: { uid: string }) {
 
   if (error) return <main className="annual"><p role="alert">{error}</p>
     <button onClick={() => { setError(''); setGoals(null); retry(n => n+1) }}>再接続</button></main>
-  if (!goals) return <p className="annual-empty" role="status">年間ボードを同期中…</p>
+  if (!goals) return <BoardLoading message="年間ボードを同期中…"/>
   return <AnnualBoard cloud={{ goals, save, status }}/>
 }

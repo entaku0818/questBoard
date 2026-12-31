@@ -2401,3 +2401,38 @@ html:has(.app.board-app), body:has(.app.board-app) {
   min-width:0; resize:vertical; line-height:1.45; font-family:inherit;
 }
 .onboarding__input-wrap { align-items:center; }
+
+.board-loading {
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  gap:18px;
+  min-height:64svh;
+  color:var(--accent);
+  font-size:14px;
+  font-weight:600;
+}
+.board-loading span { color:var(--text); }
+.loading-track {
+  width:144px;
+  height:4px;
+  overflow:hidden;
+  border-radius:4px;
+  background:var(--border);
+}
+.loading-track::before {
+  content:"";
+  display:block;
+  height:100%;
+  width:40%;
+  border-radius:inherit;
+  background:currentColor;
+  animation:board-loading-slide 1.2s ease-in-out infinite alternate;
+}
+@keyframes board-loading-slide {
+  from { transform:translateX(0); }
+  to { transform:translateX(150%); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .loading-track { display:none; }
+}

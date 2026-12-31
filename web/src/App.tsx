@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useLayoutEffect } from 'react'
+import BoardLoading from './components/BoardLoading'
 import dynamic from 'next/dynamic'
 import ThemePicker, { Theme, themes } from './components/ThemePicker'
 import GoalOnboarding from './components/GoalOnboarding'
@@ -9,9 +10,15 @@ import { auth, db } from './lib/firebase'
 import { onAuthStateChanged } from 'firebase/auth'
 import { doc, setDoc, getDoc, increment } from 'firebase/firestore'
 
-const AnnualBoard = dynamic(() => import('./components/AnnualBoard'), { ssr: false })
+const AnnualBoard = dynamic(() => import('./components/AnnualBoard'), {
+  ssr: false,
+  loading: () => <BoardLoading message="年間ボードを準備中…"/>,
+})
 
-const SyncedAnnualBoard = dynamic(() => import('./components/SyncedAnnualBoard'), { ssr: false })
+const SyncedAnnualBoard = dynamic(() => import('./components/SyncedAnnualBoard'), {
+  ssr: false,
+  loading: () => <BoardLoading message="年間ボードを準備中…"/>,
+})
 
 const STATS_KEY = 'questboard-stats'
 
@@ -141,7 +148,7 @@ export default function App() {
         <div className="app-header-top"><ThemePicker /><AuthButton /></div>
         </>}
       </header>
-      {stage === 'loading' && <p className="annual-empty" role="status">読み込み中…</p>}
+      {stage === 'loading' && <BoardLoading message="QuestBoardを準備中…"/>}
       {stage === 'welcome' && <GoalOnboarding onFinish={() => setStage('ready')} />}
       {stage === 'ready' && <>
 
