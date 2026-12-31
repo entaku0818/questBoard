@@ -86,7 +86,7 @@ export default function BucketList() {
   const [actionInputs, setActionInputs] = useState<Record<string, string>>({})
   const [onboarding, setOnboarding] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
-  const rapidField = useRef<HTMLInputElement>(null)
+  const rapidField = useRef<HTMLTextAreaElement>(null)
   const [rapidInput, setRapidInput] = useState('')
   const [completionBanner, setCompletionBanner] = useState<CompletionBanner | null>(null)
   const [gachaSuggestion, setGachaSuggestion] = useState<{ title: string; category: string } | null>(null)
@@ -156,27 +156,31 @@ export default function BucketList() {
     return () => window.removeEventListener('keydown', handler)
   }, [showForm])
 
+  const splitTitles = (text: string) => text.split('\n').map(line => line.trim()).filter(Boolean)
+  const titles = splitTitles(form.title)
+  const rapidTitles = splitTitles(rapidInput)
+  const tooLong = titles.some(title => title.length > 100)
+  const rapidTooLong = rapidTitles.some(title => title.length > 100)
+
   const handleSubmit = (e) => {
     e.preventDefault()
     const trimmed = form.title.trim()
-    if (!trimmed) return
+    if (!trimmed || tooLong) return
 
     if (editingId !== null) {
       saveItems(items.map((item) =>
         item.id === editingId ? { ...item, ...form, title: trimmed, status: form.status as Status } : item
       ))
     } else {
-      const newItem: BucketItem = {
-        id: crypto.randomUUID(),
-        ...form,
-        title: trimmed,
+      const additions = titles.map((title): BucketItem => ({
+        ...form, title, id: crypto.randomUUID(),
         status: form.status as Status,
         createdAt: new Date().toISOString(),
-      }
-      saveItems([...items, newItem])
+      }))
+      saveItems([...items, ...additions])
       if (e.nativeEvent.submitter?.value === 'continue') {
         setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
-        e.currentTarget.querySelector('input').focus()
+        e.currentTarget.querySelector('textarea').focus()
         return
       }
     }
@@ -307,17 +311,12 @@ export default function BucketList() {
   }
 
   function addRapidItem() {
-    const title = rapidInput.trim()
-    if (!title) return
-    saveItems([...items, {
-      id: crypto.randomUUID(),
-      title,
-      category: 'その他',
-      deadline: '',
-      notes: '',
-      status: '未着手',
-      createdAt: new Date().toISOString(),
-    }])
+    if (!rapidTitles.length || rapidTooLong) return
+    const additions = rapidTitles.map((title): BucketItem => ({
+      id: crypto.randomUUID(), title, category: 'その他', deadline: '', notes: '',
+      status: '未着手', createdAt: new Date().toISOString(),
+    }))
+    saveItems([...items, ...additions])
     setRapidInput('')
     rapidField.current?.focus()
   }
@@ -346,18 +345,22 @@ export default function BucketList() {
           </div>
 
           <div className="onboarding__input-wrap">
-            <input
-              className="onboarding__input" ref={rapidField}
-              type="text"
-              placeholder="例: 富士山に登る、英語を話せるようになる..."
-              value={rapidInput}
-              onChange={(e) => setRapidInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && addRapidItem()}
-              maxLength={100}
+            <textarea className="onboarding__input" ref={rapidField}
+              rows={Math.min(6,rapidInput.split('\n').length)}
+              placeholder="やりたいことを入力（複数行OK）"
+              value={rapidInput} onChange={e => setRapidInput(e.target.value)}
+              onKeyDown={e => {
+                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+                e.preventDefault()
+                addRapidItem()
+              }}
               autoFocus
             />
-            <button className="onboarding__add-btn" onClick={addRapidItem}>追加</button>
+            <button className="onboarding__add-btn" disabled={rapidTooLong} onClick={addRapidItem}>
+              {rapidTitles.length > 1 ? rapidTitles.length+'件追加' : '追加'}
+            </button>
           </div>
+          {rapidTooLong && <p role="alert">1行100文字以内で入力してください。</p>}
 
 
           {items.length > 0 && (
@@ -554,15 +557,18 @@ export default function BucketList() {
               <button className="modal-close-btn" onClick={closeForm} title="閉じる">✕</button>
             </div>
             <form className="bucket-list__form" onSubmit={handleSubmit}>
-              <input
-                type="text"
-                placeholder="タイトル *"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                required
-                maxLength={100}
-                autoFocus
-              />
+              {editingId !== null ? <input type="text" placeholder="タイトル *" value={form.title}
+                onChange={e => setForm({ ...form, title:e.target.value })} required maxLength={100} autoFocus/>
+                : <textarea placeholder="タイトル *" required autoFocus value={form.title}
+                  rows={Math.min(6,form.title.split('\n').length)}
+                  onChange={e => setForm({ ...form, title:e.target.value })}
+                  onKeyDown={e => {
+                    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
+                    e.preventDefault()
+                    e.currentTarget.form?.requestSubmit()
+                  }}/>}
+              {editingId === null && <small>{titles.length > 1 ? titles.length+'件に同じカテゴリ・期限・状態・メモを適用します。' : '複数行を貼り付けると、1行ずつ追加できます。'}</small>}
+              {tooLong && <p role="alert">1行100文字以内で入力してください。</p>}
               <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
               </select>
@@ -582,8 +588,8 @@ export default function BucketList() {
                 rows={3}
               />
               <div className="bucket-list__form-actions">
-                <button type="submit" className="btn btn--primary">保存</button>
-                {editingId === null && <button type="submit" value="continue" className="btn">保存して続ける</button>}
+                <button type="submit" className="btn btn--primary" disabled={tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
+                {editingId === null && <button type="submit" value="continue" disabled={tooLong} className="btn">保存して続ける</button>}
                 <button type="button" className="btn" onClick={closeForm}>
                   キャンセル
                 </button>

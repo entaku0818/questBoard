@@ -102,3 +102,16 @@ test('連続追加では予定月を維持し、入力欄に戻る', () => {
   expect(screen.getByLabelText('やりたいこと')).toHaveValue('')
   expect(screen.getByLabelText('やりたいこと')).toHaveFocus()
 })
+
+test('複数行の目標を空行を除いて同じ月に追加する', () => {
+  render(<AnnualBoard/>)
+  fireEvent.change(screen.getByLabelText('予定月'), {target:{value:'7'}})
+  const field = screen.getByLabelText('やりたいこと')
+  fireEvent.change(field, {target:{value:'旅行\n'+'あ'.repeat(151)}})
+  expect(screen.getByText('2件追加')).toBeDisabled()
+  fireEvent.change(field, {target:{value:' 旅行 \r\n  \n登山'}})
+  fireEvent.click(screen.getByText('2件追加'))
+  expect(screen.getByLabelText('旅行の予定月')).toHaveValue('7')
+  expect(screen.getByLabelText('登山の予定月')).toHaveValue('7')
+  expect(field).toHaveValue('')
+})

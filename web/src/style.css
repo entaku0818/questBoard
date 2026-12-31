@@ -2174,7 +2174,7 @@ button:hover { background: var(--accent-hover); }
 .annual-summary progress { width:100%; height:10px; accent-color:var(--accent); margin-top:8px; }
 .annual nav button { border:none; font-weight:600; }
 .annual-add { margin:20px 0 12px; }
-.annual-add input { flex:1; font-size:16px; }
+.annual-add textarea { flex:1; font-size:16px; }
 .annual .months { flex-wrap:wrap; gap:2px; margin-bottom:20px; }
 .annual .months button { border:none; padding:9px; font-size:13px; }
 .annual article { border-bottom:1px solid var(--border); padding:10px 0; }
@@ -2389,10 +2389,15 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .bucket-list__form-actions { flex-wrap:wrap; }
 @media (max-width: 540px) {
   .annual .annual-add { flex-wrap:wrap; }
-  .annual .annual-add input { flex:1 0 100%; box-sizing:border-box; }
+  .annual .annual-add textarea { flex:1 0 100%; box-sizing:border-box; }
   .annual .annual-add :is(select,button) { flex:1; }
   .annual .annual-add > *, .bucket-list .bucket-list__form :is(input,select,textarea),
   .bucket-list .bucket-list__action-input input, .onboarding__input-wrap .onboarding__input {
     min-height:44px; font-size:16px;
   }
 }
+
+.annual .annual-add textarea, .onboarding__input-wrap textarea, .bucket-list__form textarea {
+  min-width:0; resize:vertical; line-height:1.45; font-family:inherit;
+}
+.onboarding__input-wrap { align-items:center; }
