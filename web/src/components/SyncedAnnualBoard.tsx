@@ -1,13 +1,13 @@
 import BoardLoading from './BoardLoading'
 import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, runTransaction, writeBatch } from 'firebase/firestore'
+import { collection, doc, onSnapshot, runTransaction, writeBatch, type DocumentReference } from 'firebase/firestore'
 import { db } from '../lib/firebase'
-import AnnualBoard, { type Goal } from './AnnualBoard'
+import AnnualBoard, { type Goal, type LifeView, type UpdateLife } from './AnnualBoard'
 
 const key = 'questboard-annual-v1'
 const identity = (g: Goal) => g.year + '-' + g.id
 
-export default function SyncedAnnualBoard({ uid }: { uid: string }) {
+export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: LifeView }) {
   const [goals, setGoals] = useState<Goal[] | null>(null)
   const [status, setStatus] = useState('同期中…')
   const [error, setError] = useState('')
@@ -24,7 +24,20 @@ export default function SyncedAnnualBoard({ uid }: { uid: string }) {
       const owner = localStorage.getItem(key + '-owner')
       if (raw && (!owner || owner === uid)) {
         const local: Goal[] = JSON.parse(raw)
+        const linkedIds = new Set(local.flatMap(g => g.bucketId ? [g.bucketId] : []))
+        const linked = linkedIds.size ? JSON.parse(localStorage.getItem('questboard-bucket-list') ?? '[]')
+          .filter((item: {id:string}) => linkedIds.has(item.id)) : []
         localStorage.setItem(key + '-owner', uid)
+        if (linked.length) {
+          const userRef = doc(db,'users',uid)
+          await runTransaction(db, async tx => {
+            const user = await tx.get(userRef)
+            const items = user.data()?.bucketList ?? []
+            const ids = new Set(items.map((item: {id:string}) => item.id))
+            const missing = linked.filter((item: {id:string}) => !ids.has(item.id))
+            if (missing.length) tx.set(userRef, { bucketList:[...items,...missing] }, { merge:true })
+          })
+        }
         for (let i = 0; i < local.length; i += 10) {
           if (cancelled) return
           const group = local.slice(i,i+10)
@@ -54,27 +67,38 @@ export default function SyncedAnnualBoard({ uid }: { uid: string }) {
     return () => { cancelled = true; unsubscribe?.() }
   }, [uid, attempt])
 
-  function save(next: Goal[]) {
+  function save(next: Goal[], updateLife?: UpdateLife) {
     if (!goals) return false
     const ref = collection(db, 'users', uid, 'annual')
     const before = new Map(goals.map(g => [identity(g),g]))
-    const batch = writeBatch(db)
-    for (const goal of next) {
-      const id = identity(goal)
-      if (before.get(id) !== goal) {
+    const changes = next.filter(goal => before.get(identity(goal)) !== goal)
+    next.forEach(goal => before.delete(identity(goal)))
+    function writeGoals(writer: { set(ref: DocumentReference, goal: Goal): void; delete(ref: DocumentReference): void }) {
+      for (const goal of changes) {
         // Optional fields removed during undo must disappear from Firestore as well.
-        batch.set(doc(ref,id), JSON.parse(JSON.stringify(goal)))
+        writer.set(doc(ref,identity(goal)), JSON.parse(JSON.stringify(goal)))
       }
-      before.delete(id)
+      before.forEach((_, id) => writer.delete(doc(ref,id)))
     }
-    before.forEach((_, id) => batch.delete(doc(ref,id)))
     setStatus('保存中…')
-    batch.commit().catch(() => setError('変更を保存できませんでした。再接続してからもう一度編集してください。'))
+    if (updateLife) {
+      const userRef = doc(db, 'users', uid)
+      runTransaction(db, async tx => {
+        const user = await tx.get(userRef)
+        const items = user.data()?.bucketList
+        if (Array.isArray(items)) tx.update(userRef, { bucketList:updateLife(items), updatedAt:Date.now() })
+        writeGoals(tx)
+      }).catch(() => setError('連携を保存できませんでした。接続を確認して再度お試しください。'))
+    } else {
+      const batch = writeBatch(db)
+      writeGoals(batch)
+      batch.commit().catch(() => setError('変更を保存できませんでした。再接続してからもう一度編集してください。'))
+    }
     return true
   }
 
   if (error) return <main className="annual"><p role="alert">{error}</p>
     <button onClick={() => { setError(''); setGoals(null); retry(n => n+1) }}>再接続</button></main>
   if (!goals) return <BoardLoading message="年間ボードを同期中…"/>
-  return <AnnualBoard cloud={{ goals, save, status }}/>
+  return <AnnualBoard life={life} cloud={{ goals, save, status }}/>
 }

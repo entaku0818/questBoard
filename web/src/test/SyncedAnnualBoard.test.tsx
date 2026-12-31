@@ -8,9 +8,10 @@ vi.mock('firebase/firestore', () => {
   const set = (id:string, value:unknown) => store.set(id,value)
   return {
     collection: (_:unknown, ...parts:string[]) => parts.join('/'),
-    doc: (path:string,id:string) => path + '/' + id,
+    doc: (path:string,...parts:string[]) => [typeof path === 'string' ? path : '', ...parts].filter(Boolean).join('/'),
     runTransaction: (_:unknown, fn: (tx:unknown) => Promise<void>) =>
-      fn({ get:(id:string) => ({exists:()=>store.has(id)}), set }),
+      fn({ get:(id:string) => ({exists:()=>store.has(id), data:()=>store.get(id)}), set,
+        update:(id:string, data:object) => set(id, {...(store.get(id) as object), ...data}) }),
     writeBatch: () => ({set, delete:(id:string)=>store.delete(id),commit:async()=>{}}),
     onSnapshot: (path:string,_:unknown,cb:(snapshot:unknown)=>void) => {
       cb({docs:[...store].filter(([id])=>id.startsWith(path+'/')).map(([,g])=>({data:()=>g})), metadata:{}})
@@ -37,4 +38,21 @@ test('移行時にクラウド側の編集を保持し、年別に保存して�
   render(<SyncedAnnualBoard uid="bob"/>)
   await waitFor(()=>expect(screen.getByText('Googleアカウントに同期済み')).toBeVisible())
   expect(screen.queryByText('クラウド')).toBeNull()
+})
+
+test('ログイン時に連携元を取り込み、他の人生リスト項目を残して達成を同期する', async () => {
+  localStorage.clear()
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  const year = new Date().getFullYear()
+  const goal = {id:'life-hike',bucketId:'hike',title:'登山',month:0,year}
+  localStorage.setItem('questboard-annual-v1', JSON.stringify([goal]))
+  localStorage.setItem('questboard-bucket-list', JSON.stringify([{id:'hike',title:'登山',status:'未着手'}]))
+  store.set('users/test',{bucketList:[{id:'other',status:'進行中'}]})
+  render(<SyncedAnnualBoard uid="test"/>)
+  fireEvent.click(await screen.findByLabelText('登山を達成'))
+  fireEvent.click(screen.getByText('保存'))
+  await waitFor(() => expect(store.get('users/test')).toMatchObject({
+    bucketList:[{id:'other',status:'進行中'},{id:'hike',status:'完了'}]
+  }))
+  expect(store.get('users/test/annual/'+year+'-life-hike')).toHaveProperty('date')
 })

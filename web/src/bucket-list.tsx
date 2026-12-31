@@ -17,6 +17,7 @@ type BucketItem = {
   status: Status
   createdAt: string
   actions?: Action[]
+  beforeAnnual?: Status
 }
 type CompletionBanner = { questName: string; count: number }
 
@@ -63,9 +64,13 @@ const GACHA_ITEMS: { title: string; category: string }[] = [
   { title: '自転車日本縦断に挑戦する', category: '体験' },
 ]
 
-export default function BucketList() {
+export default function BucketList({ planned, plan }: {
+  planned?: Set<string>
+  plan?: (item: BucketItem) => boolean
+}) {
   const [items, setItems] = useState<BucketItem[]>([])
   const [user, setUser] = useState<User | null>(null)
+  const [loadedUid, setLoadedUid] = useState<string>()
   const [showStats, setShowStats] = useState(false)
   const [filterStatus, setFilterStatus] = useState('すべて')
   const [filterCategory, setFilterCategory] = useState('すべて')
@@ -119,6 +124,7 @@ export default function BucketList() {
       if (snap.exists()) {
         const newItems = snap.data().bucketList ?? []
         setItems(newItems)
+        setLoadedUid(user.uid)
         localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
       }
     })
@@ -126,6 +132,12 @@ export default function BucketList() {
   }, [user])
 
   function saveItems(newItems: BucketItem[]) {
+    // A manual status change supersedes the annual completion.
+    newItems = newItems.map(item => {
+      if (!item.beforeAnnual || item.status === '完了') return item
+      const { beforeAnnual, ...manual } = item
+      return manual
+    })
     setItems(newItems)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
     if (user) {
@@ -618,6 +630,13 @@ export default function BucketList() {
                     <span className={`bucket-list__tag bucket-list__tag--status-${item.status === '完了' ? 'done' : item.status === '進行中' ? 'wip' : 'todo'}`}>
                       {item.status}
                     </span>
+                    {plan && (!auth.currentUser || loadedUid === auth.currentUser.uid) && (planned?.has(item.id)
+                      ? <span className="bucket-list__tag">今年の目標に追加済み</span>
+                      : item.status !== '完了' && <button type="button" className="life-plan"
+                          aria-label={item.title + 'を今年やる'} onClick={e => {
+                            e.stopPropagation()
+                            if (plan(item)) showToast('年間ボードに追加しました。予定月は年間ボードで選べます。')
+                          }}>＋ 今年やる</button>)}
                     {item.deadline && <span className="bucket-list__deadline">{item.deadline}</span>}
                     {(item.actions ?? []).length > 0 && (
                       <span className="bucket-list__action-badge">

@@ -115,3 +115,24 @@ test('複数行の目標を空行を除いて同じ月に追加する', () => {
   expect(screen.getByLabelText('登山の予定月')).toHaveValue('7')
   expect(field).toHaveValue('')
 })
+
+test('翌年に引き継いだ達成が残る間は人生リストの完了を維持する', () => {
+  const year = new Date().getFullYear()
+  const goal = {year, id:'life-a', bucketId:'a', month:0, title:'旅'}
+  localStorage.setItem('questboard-annual-v1', JSON.stringify([goal]))
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key, JSON.stringify([{id:'a',status:'未着手'}]))
+  vi.spyOn(window,'confirm').mockReturnValue(true)
+  render(<AnnualBoard/>)
+  fireEvent.click(screen.getByText('未達成の1件を翌年に引き継ぐ'))
+  fireEvent.click(screen.getByLabelText('翌年'))
+  fireEvent.click(screen.getByLabelText('旅を達成'))
+  fireEvent.click(screen.getByText('保存'))
+  expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('完了')
+  fireEvent.click(screen.getByLabelText('前年'))
+  fireEvent.click(screen.getByLabelText('旅を達成'))
+  fireEvent.click(screen.getByText('保存'))
+  fireEvent.click(screen.getByLabelText('旅の達成を取り消す'))
+  expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('完了')
+  vi.restoreAllMocks()
+})

@@ -2436,3 +2436,16 @@ html:has(.app.board-app), body:has(.app.board-app) {
 @media (prefers-reduced-motion:reduce) {
   .loading-track { display:none; }
 }
+
+.bucket-list .life-plan {
+  border:1px solid var(--accent-border);
+  border-radius:18px;
+  padding:7px 12px;
+  color:var(--accent);
+  background:var(--accent-bg);
+  font:inherit;
+  font-size:13px;
+  font-weight:600;
+  cursor:pointer;
+}
+.bucket-list .life-plan:hover { background:var(--accent); color:white; }

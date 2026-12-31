@@ -46,3 +46,32 @@ test('人生リストの初回入力でも複数行を追加する', () => {
   fireEvent.click(screen.getByText('2件追加'))
   expect(JSON.parse(localStorage.getItem('questboard-bucket-list')!)).toMatchObject([{title:'読書'},{title:'散歩'}])
 })
+
+test('今年やるは同名でもIDで連携し、達成を取り消すと元の進行状態に戻る', async () => {
+  const { default: AnnualBoard } = await import('../components/AnnualBoard')
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  localStorage.clear()
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key, JSON.stringify(['a','b'].map(id => ({
+    id, title:'散歩', status:'進行中', category:'健康', notes:'早朝', deadline:'', createdAt:'2026-01-01'
+  }))))
+  const list = <AnnualBoard life={props => <BucketList {...props}/>}/>
+  const view = render(list)
+  fireEvent.click(screen.getAllByLabelText('散歩を今年やる')[0])
+  expect(screen.getAllByLabelText('散歩を今年やる')).toHaveLength(1)
+  expect(screen.getByText('今年の目標に追加済み')).toBeVisible()
+  view.rerender(<AnnualBoard/>)
+  expect(screen.getByLabelText('散歩の予定月')).toHaveValue('0')
+  fireEvent.click(screen.getByLabelText('散歩を達成'))
+  fireEvent.click(screen.getByText('保存'))
+  view.rerender(list)
+  expect(screen.getByText('完了', {selector:'li span'})).toBeVisible()
+  expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject([
+    {id:'a',status:'完了',notes:'早朝'}, {id:'b',status:'進行中'}
+  ])
+  view.rerender(<AnnualBoard/>)
+  vi.spyOn(window,'confirm').mockReturnValueOnce(true)
+  fireEvent.click(screen.getByLabelText('散歩の達成を取り消す'))
+  expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('進行中')
+  vi.restoreAllMocks()
+})

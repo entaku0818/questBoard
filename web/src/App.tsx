@@ -4,6 +4,7 @@ import BoardLoading from './components/BoardLoading'
 import dynamic from 'next/dynamic'
 import ThemePicker, { Theme, themes } from './components/ThemePicker'
 import GoalOnboarding from './components/GoalOnboarding'
+import type { LifeView } from './components/AnnualBoard'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
 import { auth, db } from './lib/firebase'
@@ -125,6 +126,12 @@ export default function App() {
     return unsub
   }, [])
 
+  const life: LifeView | undefined = page === 'bucket' ? props => (
+    <div className="page-content page-content--bucket">
+      <BucketList {...props} />
+    </div>
+  ) : undefined
+
   return (
     <Theme.Provider value={{ color, select }}>
     <script dangerouslySetInnerHTML={{ __html: init }} />
@@ -157,12 +164,8 @@ export default function App() {
         setRevision(n => n + 1)
         setPage('annual')
       }} />}
-      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid + ':' + revision} uid={uid}/> : <AnnualBoard key={revision} login={<AuthButton />} />)}
-      {page === 'bucket' && (
-        <div className="page-content page-content--bucket">
-          <BucketList />
-        </div>
-      )}
+      {uid ? <SyncedAnnualBoard key={uid + ':' + revision} uid={uid} life={life}/>
+        : <AnnualBoard key={revision} login={<AuthButton />} life={life}/>}
       </>}
     </div>
     </Theme.Provider>

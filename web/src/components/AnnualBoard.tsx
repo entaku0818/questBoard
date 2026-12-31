@@ -10,12 +10,24 @@ export type Goal = {
   date?: string
   note?: string
   photo?: string
+  bucketId?: string
 }
 
 const key = 'questboard-annual-v1'
 const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 
-export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode; cloud?: { goals: Goal[]; save: (next: Goal[]) => boolean; status: string } }) {
+type LifeEntry = { id: string; status: string; beforeAnnual?: string }
+export type UpdateLife = (items: LifeEntry[]) => LifeEntry[]
+export type LifeView = (props: {
+  planned: Set<string>
+  plan: (item: {id:string; title:string}) => boolean
+}) => React.ReactNode
+
+export default function AnnualBoard({ cloud, login, life }: {
+  login?: React.ReactNode
+  life?: LifeView
+  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife) => boolean; status: string }
+}) {
   const now = new Date()
   const current = now.getFullYear()
   const [year, setYear] = useState(current)
@@ -59,13 +71,37 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
 
   function save(next: Goal[]) {
     try {
-      if (cloud) return cloud.save(next)
+      // A carried goal can have several annual records. Only the last undo reopens it.
+      const completed = (list: Goal[]) => new Set(list.flatMap(g => g.bucketId && g.date ? [g.bucketId] : []))
+      const before = completed(data.goals)
+      const after = completed(next)
+      const changed = [...before, ...after].some(id => before.has(id) !== after.has(id))
+      const updateLife: UpdateLife | undefined = changed ? items => items.map(item => {
+        if (before.has(item.id) === after.has(item.id)) return item
+        if (after.has(item.id)) {
+          return item.status === '完了' ? item : { ...item, beforeAnnual:item.status, status:'完了' }
+        }
+        if (!item.beforeAnnual) return item
+        const { beforeAnnual, ...rest } = item
+        return { ...rest, status:item.status === '完了' ? beforeAnnual : item.status }
+      }) : undefined
+      if (cloud) return cloud.save(next, updateLife)
       if (localStorage.getItem(key) !== local.raw) {
         setMessage('保存データを確認できません。ページを再読み込みしてください。')
         return false
       }
       const raw = JSON.stringify(next)
+      const lifeKey = 'questboard-bucket-list'
+      const previous = updateLife && localStorage.getItem(lifeKey)
+      const updated = updateLife && previous ? JSON.stringify(updateLife(JSON.parse(previous))) : null
       localStorage.setItem(key, raw)
+      try {
+        if (updated && updated !== previous) localStorage.setItem(lifeKey, updated)
+      } catch (error) {
+        if (local.raw === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, local.raw)
+        throw error
+      }
       setData({ goals: next, raw })
       setMessage('')
       return true
@@ -97,6 +133,27 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
     } finally {
       setBusy(false)
     }
+  }
+
+  if (life) {
+    const planned = new Set(data.goals.flatMap(g => g.year === current && g.bucketId ? [g.bucketId] : []))
+    return <>
+      {message && <p role="alert">{message}</p>}
+      {life({ planned, plan: item => {
+        if (planned.has(item.id)) return false
+        const saved = save([...data.goals, {
+          id:'life-' + item.id, bucketId:item.id, year:current, month:0, title:item.title,
+        }])
+        if (saved) {
+          setYear(current)
+          setReview(false)
+          setFilter(-1)
+          setPlannedMonth(0)
+          setSharing(undefined)
+        }
+        return saved
+      } })}
+    </>
   }
 
   return <main className="annual">
@@ -180,6 +237,7 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
       }}>{g.date ? '✓' : ''}</button>
       <button className="entry" onClick={() => setDraft(g)}>
         <b>{g.title}</b>
+        {g.bucketId && <small>人生リストから</small>}
         {g.date && <small>{g.date} 達成</small>}
         {review && g.note && <p>{g.note}</p>}
       </button>
