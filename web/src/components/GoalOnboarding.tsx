@@ -1,5 +1,6 @@
 'use client'
 
+import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
 import ThemePicker from './ThemePicker'
 import { useState } from 'react'
@@ -8,9 +9,9 @@ import { auth, googleProvider } from '../lib/firebase'
 
 const draftKey = 'questboard-welcome-draft'
 const annualKey = 'questboard-annual-v1'
-type Draft = { year: number; titles: string[]; review: boolean }
+type Draft = { year: number; titles: string[]; review: boolean; sharedStepDone?: boolean }
 
-export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: (goals: {year:number; titles:string[]}) => void; onDismiss?: () => void }) {
+export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () => void; onDismiss?: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => {
     const raw = onDismiss ? null : localStorage.getItem(draftKey)
     return raw ? JSON.parse(raw) : { year: new Date().getFullYear(), titles: [''], review: false }
@@ -24,9 +25,9 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: (goa
     setDraft(next)
   }
 
-  function review() {
+  function review(sharedStepDone = false) {
     if (!goals.length) return
-    const next = { ...draft, titles: goals, review: true }
+    const next = { ...draft, titles: goals, review: true, sharedStepDone }
     try {
       if (!onDismiss) localStorage.setItem(draftKey, JSON.stringify(next))
       change(next)
@@ -53,25 +54,32 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: (goa
       localStorage.setItem('questboard-onboarding-done', 'true')
       localStorage.setItem(annualKey, JSON.stringify([...existing, ...additions]))
       if (!onDismiss) localStorage.removeItem(draftKey)
-      onFinish({year:draft.year, titles:goals})
+      onFinish()
     } catch {
       setBusy(false)
       setError('目標を登録できませんでした。空き容量をご確認のうえ、もう一度お試しください。')
     }
   }
 
+  const step = !draft.review ? 1 : draft.sharedStepDone ? 3 : 2
   const content = <main className={draft.review ? 'annual welcome' : 'annual welcome welcome-intro'}>
     <section className="welcome-steps">
-    <span>STEP {draft.review ? 2 : 1} / 2</span>
-    <progress aria-label="初期設定" value={draft.review ? 2 : 1} max={2}/>
-    {draft.review ? <>
-      <h2>{draft.year}年の目標を確認</h2>
+    <span>STEP {step} / 3</span>
+    <progress aria-label="初期設定" value={step} max={3}/>
+    {step === 2 ? <>
+      <h2>目標カードができました</h2>
+      <p>画像やリンクでシェアできます。シェアせずに次へ進むこともできます。</p>
+      <GoalShare year={draft.year} titles={goals}/>
+      <button className="primary" onClick={() => review(true)}>次へ進む</button>
+      <button onClick={() => change({ ...draft, review:false })}>目標を編集</button>
+    </> : step === 3 ? <>
+      <h2>{draft.year}年の目標を保存</h2>
       <ul>{goals.map((title,i) => <li key={i}>{title}</li>)}</ul>
-      <p>ログインすると、目標を年間ボードに追加します。目標・感想・写真と人生リストはGoogleアカウントに同期されます。</p>
+      <p>{auth.currentUser ? '年間ボードに追加して、他の端末にも同期します。' : 'Googleでログインして、年間ボードに目標を保存しましょう。目標・感想・写真と人生リストが他の端末にも同期されます。'}</p>
       <button className="primary" disabled={busy} onClick={finish}>
-        {busy ? '処理中…' : auth.currentUser ? '年間ボードに追加する' : 'Googleでログインして始める'}
+        {busy ? '処理中…' : auth.currentUser ? '年間ボードに追加する' : 'Googleでログインして保存'}
       </button>
-      <button disabled={busy} onClick={() => change({ ...draft, review:false })}>目標を編集</button>
+      <button disabled={busy} onClick={() => review(false)}>シェア画面に戻る</button>
     </> : <>
       <h2>{draft.year}年の目標を決めよう</h2>
       <p>まずはひとつ。予定の月はあとから決められます。</p>

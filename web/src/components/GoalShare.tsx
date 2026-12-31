@@ -2,7 +2,7 @@ import { useContext, useState } from 'react'
 import ReviewImage from './ReviewImage'
 import { Theme } from './ThemePicker'
 
-type Props = { year:number; titles:string[]; onClose:()=>void }
+type Props = { year:number; titles:string[]; onClose?:()=>void }
 
 export default function GoalShare({ year, titles, onClose }: Props) {
   const { color } = useContext(Theme)
@@ -30,9 +30,7 @@ export default function GoalShare({ year, titles, onClose }: Props) {
     }
   }
 
-  return <dialog className="goal-share annual" aria-label="目標をシェア"
-    ref={el => { if (el && !el.open) el.showModal() }} onCancel={onClose}>
-    <header><h3>目標をシェア</h3><button onClick={onClose}>閉じる</button></header>
+  const preview = <>
     <ReviewImage plan heading={heading} count={titles.length} titles={names}/>
     <details>
       <summary>載せる目標を選ぶ（{selected.length} / 4）</summary>
@@ -51,5 +49,12 @@ export default function GoalShare({ year, titles, onClose }: Props) {
     </div>
     <small role="status">{message}</small>
     {message.startsWith('下の') && <input readOnly value={url} onFocus={e=>e.target.select()}/>}
+  </>
+
+  if (!onClose) return <section className="goal-share">{preview}</section>
+  return <dialog className="goal-share annual" aria-label="目標をシェア"
+    ref={el => { if (el && !el.open) el.showModal() }} onCancel={onClose}>
+    <header><h3>目標をシェア</h3><button onClick={onClose}>閉じる</button></header>
+    {preview}
   </dialog>
 }

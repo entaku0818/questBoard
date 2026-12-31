@@ -3,7 +3,6 @@ import { useState, useEffect } from 'react'
 import dynamic from 'next/dynamic'
 import ThemePicker, { Theme, themes } from './components/ThemePicker'
 import type { CSSProperties } from 'react'
-import GoalShare from './components/GoalShare'
 import GoalOnboarding from './components/GoalOnboarding'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
@@ -29,7 +28,6 @@ const PAGES = [
 
 export default function App() {
   const [replay, setReplay] = useState(false)
-  const [created, setCreated] = useState<{year:number; titles:string[]}>()
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState('annual')
 
@@ -109,17 +107,15 @@ export default function App() {
         </>}
       </header>
       {stage === 'loading' && <p className="annual-empty" role="status">読み込み中…</p>}
-      {stage === 'welcome' && <GoalOnboarding onFinish={goals => { setCreated(goals); setStage('ready') }} />}
-      {created && <GoalShare year={created.year} titles={created.titles} onClose={() => setCreated(undefined)} />}
+      {stage === 'welcome' && <GoalOnboarding onFinish={() => setStage('ready')} />}
       {stage === 'ready' && <>
 
-      {replay && <GoalOnboarding onDismiss={() => setReplay(false)} onFinish={goals => {
-        setCreated(goals)
+      {replay && <GoalOnboarding onDismiss={() => setReplay(false)} onFinish={() => {
         setReplay(false)
         setRevision(n => n + 1)
         setPage('annual')
       }} />}
-      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid + ':' + revision} uid={uid}/> : <AnnualBoard key={revision} />)}
+      {page === 'annual' && (uid ? <SyncedAnnualBoard key={uid + ':' + revision} uid={uid}/> : <AnnualBoard key={revision} login={<AuthButton />} />)}
       {page === 'bucket' && (
         <div className="page-content page-content--bucket">
           <BucketList />

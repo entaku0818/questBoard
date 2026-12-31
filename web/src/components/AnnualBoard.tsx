@@ -15,7 +15,7 @@ export type Goal = {
 const key = 'questboard-annual-v1'
 const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 
-export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: (next: Goal[]) => boolean; status: string } }) {
+export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode; cloud?: { goals: Goal[]; save: (next: Goal[]) => boolean; status: string } }) {
   const now = new Date()
   const current = now.getFullYear()
   const [year, setYear] = useState(current)
@@ -29,6 +29,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
   })
   const data = cloud ?? local
   const [filter, setFilter] = useState(-1)
+  const [showLogin, setShowLogin] = useState(false)
   const [sharing, setSharing] = useState<string[]>()
   const [review, setReview] = useState(false)
   const [draft, setDraft] = useState<Goal>()
@@ -112,7 +113,12 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
       <button aria-pressed={review} onClick={() => setReview(true)}>振り返り</button>
       {goals.length > 0 && <button onClick={() => setSharing(goals.map(g => g.title))}>目標をシェア</button>}
     </nav>
-    {sharing && <GoalShare year={year} titles={sharing} onClose={() => setSharing(undefined)} />}
+    {sharing && <GoalShare year={year} titles={sharing} onClose={() => { setSharing(undefined); setShowLogin(true) }} />}
+    {login && showLogin && !sharing && <section className="annual-summary">
+      <p>ログインすると、このブラウザの目標や写真を他の端末と同期できます。</p>
+      {login}
+      <button onClick={() => setShowLogin(false)}>あとで</button>
+    </section>}
     {review && <section className="review-period">
       <div>
         <button aria-pressed={!month} onClick={() => setMonth(0)}>年間</button>

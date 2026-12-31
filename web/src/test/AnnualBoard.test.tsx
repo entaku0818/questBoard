@@ -82,3 +82,13 @@ test('最初の未達成目標を画像とリンクで共有でき、非選択�
   expect(url.searchParams.getAll('goal')).toEqual(['旅行'])
   expect(url.searchParams.get('count')).toBe('2')
 })
+
+test('未ログインの年間ボードでは共有画面を閉じた後に同期を案内する', () => {
+  render(<AnnualBoard login={<button>ログイン</button>}/>)
+  add('旅行')
+  expect(screen.queryByText('ログイン')).toBeNull()
+  fireEvent.click(screen.getByText('閉じる'))
+  expect(screen.getByText('ログイン')).toBeVisible()
+  fireEvent.click(screen.getByText('あとで'))
+  expect(screen.getByText('旅行')).toBeVisible()
+})

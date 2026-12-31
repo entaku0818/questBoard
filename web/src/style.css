@@ -2347,3 +2347,7 @@ body:has(.welcome-dialog[open]) { overflow:hidden; }
 .goal-share button { flex:1; }
 .goal-share header button { flex:none; }
 .goal-share small { color:var(--accent); }
+.welcome-steps .goal-share { width:100%; padding:0; max-height:none; border-radius:0; }
+.welcome-steps .goal-share button { margin:0; font-size:14px; min-height:40px; }
+.welcome-steps .goal-share input[type=checkbox] { width:auto; margin:0; }
+.welcome-steps .goal-share canvas { width:min(100%,30dvh,300px); }
