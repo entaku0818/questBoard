@@ -2354,9 +2354,10 @@ body:has(.welcome-dialog[open]) { overflow:hidden; }
 
 /* Only the interactive board opts into viewport-fit=cover. */
 html:has(.app.board-app), body:has(.app.board-app) {
-  background:var(--board-edge,#11614c);
+  background:var(--board-edge,white);
 }
 .app.board-app {
+  --accent:var(--board-edge,white);
   --safe-top:env(safe-area-inset-top,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);
   --safe-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));

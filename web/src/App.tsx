@@ -1,8 +1,7 @@
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect } from 'react'
 import dynamic from 'next/dynamic'
 import ThemePicker, { Theme, themes } from './components/ThemePicker'
-import type { CSSProperties } from 'react'
 import GoalOnboarding from './components/GoalOnboarding'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
@@ -26,22 +25,50 @@ const PAGES = [
   { key: 'bucket', label: '人生リスト' },
 ]
 
+// Apply the palette before the browser paints the board or waits for Firebase.
+const colors = themes.map(theme => theme.color)
+const init = `(() => {
+  const colors = ${JSON.stringify(colors)}
+  let color = colors[0]
+  try {
+    const stored = localStorage.getItem('questboard-theme')
+    if (colors.includes(stored)) color = stored
+  } catch {}
+  document.documentElement.style.setProperty('--board-edge', color)
+  const meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  meta.content = color
+  document.head.append(meta)
+})()`
+
 export default function App() {
   const [replay, setReplay] = useState(false)
   const [revision, setRevision] = useState(0)
   const [page, setPage] = useState('annual')
 
-  const [color, setColor] = useState(themes[0].color)
-  useEffect(() => {
-    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-    const original = meta?.content
-    if (meta) meta.content = color
+  const [color, setColor] = useState(() => {
+    try {
+      const stored = localStorage.getItem('questboard-theme')
+      return themes.find(theme => theme.color === stored)?.color ?? themes[0].color
+    } catch {
+      return themes[0].color
+    }
+  })
+
+  useLayoutEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]') ?? document.createElement('meta')
+    meta.name = 'theme-color'
+    meta.content = color
+    if (!meta.isConnected) document.head.append(meta)
     document.documentElement.style.setProperty('--board-edge', color)
+  }, [color])
+
+  useLayoutEffect(() => {
     return () => {
-      if (meta && original) meta.content = original
+      document.querySelector('meta[name="theme-color"]')?.remove()
       document.documentElement.style.removeProperty('--board-edge')
     }
-  }, [color])
+  }, [])
 
   function select(next: string) {
     setColor(next)
@@ -52,10 +79,6 @@ export default function App() {
 
   useEffect(() => {
     return onAuthStateChanged(auth, user => {
-      try {
-        const stored = localStorage.getItem('questboard-theme')
-        if (themes.some(t => t.color === stored)) setColor(stored)
-      } catch { /* default palette */ }
       setUid(user?.uid)
       setStage(previous => {
         if (previous !== 'loading') return previous
@@ -97,7 +120,8 @@ export default function App() {
 
   return (
     <Theme.Provider value={{ color, select }}>
-    <div className="app board-app" style={{ '--accent':color } as CSSProperties}>
+    <script dangerouslySetInnerHTML={{ __html: init }} />
+    <div className="app board-app">
       <header className="app-header">
         <h1>QuestBoard</h1>
         {stage === 'ready' && <>

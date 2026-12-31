@@ -21,7 +21,7 @@ test('初回設定の保存色と選択色をSafariとページ背景に反映�
     const pink = await screen.findByRole('button',{name:'桜'})
     expect(meta.content).toBe('#235ca0')
     fireEvent.click(pink)
-    expect(meta.content).toBe('#a23b63')
+    expect(document.querySelector('meta[name="theme-color"]')?.getAttribute('content')).toBe('#a23b63')
     expect(document.documentElement.style.getPropertyValue('--board-edge')).toBe('#a23b63')
   } finally {
     view.unmount()
