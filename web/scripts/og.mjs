@@ -40,6 +40,10 @@ for (const progress of [false,true]) {
     <text x="82" y="419" font-size="28" font-weight="normal">月ごとに計画して、写真と感想で振り返る。</text>`}
   </g>
 </svg>`
+  if (progress) {
+    const plan = svg.replace('人生リストの達成率','やりたいことリスト')
+    execFileSync('rsvg-convert',['-o','public/og-plan.png'],{input:plan})
+  }
   if (!progress) writeFileSync('public/og-image.svg',svg)
   execFileSync('rsvg-convert',['-o', progress ? 'public/og-progress.png' : 'public/og-questboard.png'],{input:svg})
 }

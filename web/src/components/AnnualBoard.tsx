@@ -1,3 +1,4 @@
+import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
 import { useState } from 'react'
 
@@ -28,6 +29,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
   })
   const data = cloud ?? local
   const [filter, setFilter] = useState(-1)
+  const [sharing, setSharing] = useState<string[]>()
   const [review, setReview] = useState(false)
   const [draft, setDraft] = useState<Goal>()
   const [busy, setBusy] = useState(false)
@@ -108,7 +110,9 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
     <nav>
       <button aria-pressed={!review} onClick={() => setReview(false)}>リスト</button>
       <button aria-pressed={review} onClick={() => setReview(true)}>振り返り</button>
+      {goals.length > 0 && <button onClick={() => setSharing(goals.map(g => g.title))}>目標をシェア</button>}
     </nav>
+    {sharing && <GoalShare year={year} titles={sharing} onClose={() => setSharing(undefined)} />}
     {review && <section className="review-period">
       <div>
         <button aria-pressed={!month} onClick={() => setMonth(0)}>年間</button>
@@ -131,6 +135,7 @@ export default function AnnualBoard({ cloud }: { cloud?: { goals: Goal[]; save: 
         const title = String(fields.get('title')).trim()
         const month = Number(fields.get('month'))
         if (title && save([...data.goals, { title, month, year, id: crypto.randomUUID() }])) {
+          if (!goals.length) setSharing([title])
           form.reset()
           if (filter !== month) setFilter(-1)
         }

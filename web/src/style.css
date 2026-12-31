@@ -2334,3 +2334,16 @@ button:hover { background: var(--accent-hover); }
 }
 .welcome-dialog .app-header { position:sticky; top:0; z-index:1; flex-direction:row; align-items:center; }
 body:has(.welcome-dialog[open]) { overflow:hidden; }
+
+.annual > nav,.goal-share .link-buttons { display:flex; flex-wrap:wrap; gap:6px; }
+.board-app .goal-share { width:min(94%,470px); margin:auto; padding:0 20px 20px; border:0; border-radius:20px; color:var(--text); max-height:94dvh; overscroll-behavior:contain; }
+.goal-share::backdrop { background:#082c2466; }
+.goal-share header { position:sticky; top:0; padding:12px 0; background:white; display:flex; align-items:center; justify-content:space-between; }
+.goal-share .review-image { margin:0 auto 12px; gap:8px; }
+.goal-share canvas { width:min(100%,36dvh,340px); }
+.goal-share summary { cursor:pointer; font-size:14px; }
+.goal-share label { display:block; padding:6px; overflow-wrap:anywhere; }
+.goal-share p { font-size:13px; line-height:1.6; color:var(--text-muted); margin:12px 0; }
+.goal-share button { flex:1; }
+.goal-share header button { flex:none; }
+.goal-share small { color:var(--accent); }

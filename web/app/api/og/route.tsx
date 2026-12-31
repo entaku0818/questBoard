@@ -7,6 +7,20 @@ export async function GET(req: Request) {
   const count = Number(searchParams.get('count'))
   const total = Number(searchParams.get('total'))
   const headers = { 'Cache-Control': 'public, max-age=86400' }
+  const year = searchParams.get('year') ?? ''
+  const color = searchParams.get('color') ?? ''
+  if (searchParams.get('plan') === '1' && /^[1-9]\d{3}$/.test(year) &&
+      Number.isInteger(count) && count > 0 && count <= 999999 && /^[a-f0-9]{6}$/.test(color)) {
+    const bg = await readFile(join(process.cwd(), 'public/og-plan.png'), 'base64')
+    return new ImageResponse(
+      <div style={{ display:'flex', width:1200, height:630, alignItems:'flex-start',
+        backgroundImage:'url(data:image/png;base64,'+bg+')', padding:'275px 0 0 80px' }}>
+        <div style={{display:'flex',fontSize:count > 999 ? 48 : 58, fontWeight:700,
+          padding:'14px 30px',background:'#'+color,color:'white',borderRadius:22}}>
+          {year + '  /  ' + count + (count === 1 ? ' GOAL' : ' GOALS')}
+        </div>
+      </div>, {width:1200,height:630,headers})
+  }
   if (!Number.isInteger(total) || total <= 0 || total > 999999 ||
       !Number.isInteger(count) || count < 0 || count > total) {
     const image = await readFile(join(process.cwd(), 'public/og-questboard.png'))

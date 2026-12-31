@@ -10,7 +10,7 @@ const draftKey = 'questboard-welcome-draft'
 const annualKey = 'questboard-annual-v1'
 type Draft = { year: number; titles: string[]; review: boolean }
 
-export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () => void; onDismiss?: () => void }) {
+export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: (goals: {year:number; titles:string[]}) => void; onDismiss?: () => void }) {
   const [draft, setDraft] = useState<Draft>(() => {
     const raw = onDismiss ? null : localStorage.getItem(draftKey)
     return raw ? JSON.parse(raw) : { year: new Date().getFullYear(), titles: [''], review: false }
@@ -53,7 +53,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       localStorage.setItem('questboard-onboarding-done', 'true')
       localStorage.setItem(annualKey, JSON.stringify([...existing, ...additions]))
       if (!onDismiss) localStorage.removeItem(draftKey)
-      onFinish()
+      onFinish({year:draft.year, titles:goals})
     } catch {
       setBusy(false)
       setError('目標を登録できませんでした。空き容量をご確認のうえ、もう一度お試しください。')

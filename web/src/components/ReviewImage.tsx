@@ -7,9 +7,10 @@ type Props = {
   count: number
   total?: number
   sample?: boolean
+  plan?: boolean
 }
 
-export default function ReviewImage({ heading, titles, count, total, sample }: Props) {
+export default function ReviewImage({ heading, titles, count, total, sample, plan }: Props) {
   const { color } = useContext(Theme)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [privateMode, hideTitles] = useState(false)
@@ -17,7 +18,7 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
   const [message, setMessage] = useState('')
   const lines = JSON.stringify(privateMode ? [] : titles.slice(0,4))
 
-  const id = JSON.stringify([heading,lines,count,total,color])
+  const id = JSON.stringify([heading,lines,count,total,color,plan])
   const file = image?.id === id ? image.file : undefined
 
   useEffect(() => {
@@ -101,7 +102,7 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
     const size = Math.min(154, 740 / (digits.length + String(total ?? '').length + 2))
     text(digits,65,413,size)
     const numberWidth = ctx.measureText(digits).width
-    text(total === undefined ? '件達成' : '/ ' + total + ' 件達成',88+numberWidth,408,Math.min(50,size*.62))
+    text(plan ? '件の目標' : total === undefined ? '件達成' : '/ ' + total + ' 件達成',88+numberWidth,408,Math.min(50,size*.62))
     if (total) {
       text(Math.round(100*count/total)+'%',780,408,76,color,245)
       stroke('M79 460H1001',color+'24',16)
@@ -109,7 +110,8 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
     }
     entries.forEach((entry,i) => {
       const y = (total ? 568 : 520)+i*77
-      stroke('M79 '+(y-14)+'l10 10 20 -24',color,6)
+      if (plan) text(String(i+1).padStart(2,'0'),74,y,36)
+      else stroke('M79 '+(y-14)+'l10 10 20 -24',color,6)
       text(entry,135,y,40,'#243333',595)
     })
     if (!sample) {
@@ -118,7 +120,7 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
       },'image/png')
     }
     return () => { active = false }
-  }, [heading, lines, count, total, color, sample, id])
+  }, [heading, lines, count, total, color, sample, plan, id])
 
   function download() {
     if (!file) return
@@ -147,9 +149,9 @@ export default function ReviewImage({ heading, titles, count, total, sample }: P
 
   return <div className="review-image">
     <canvas width="1080" height="1080" ref={canvas} role="img"
-      aria-label={heading + '、' + count + '件達成。' + JSON.parse(lines).join('、')}/>
+      aria-label={heading + '、' + count + (plan ? '件の目標。' : '件達成。') + JSON.parse(lines).join('、')}/>
     {!sample && <>
-      {titles.length > 0 && <label><input type="checkbox" checked={privateMode}
+      {!plan && titles.length > 0 && <label><input type="checkbox" checked={privateMode}
         onChange={e => { setFile(undefined); hideTitles(e.target.checked) }}/> 目標名を隠す</label>}
       <div>
         <button type="button" className="primary" disabled={!file} onClick={share}>画像でシェア</button>
