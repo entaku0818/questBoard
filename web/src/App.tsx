@@ -32,6 +32,17 @@ export default function App() {
   const [page, setPage] = useState('annual')
 
   const [color, setColor] = useState(themes[0].color)
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const original = meta?.content
+    if (meta) meta.content = color
+    document.documentElement.style.setProperty('--board-edge', color)
+    return () => {
+      if (meta && original) meta.content = original
+      document.documentElement.style.removeProperty('--board-edge')
+    }
+  }, [color])
+
   function select(next: string) {
     setColor(next)
     try { localStorage.setItem('questboard-theme', next) } catch { /* session only */ }

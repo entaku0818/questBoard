@@ -2351,3 +2351,36 @@ body:has(.welcome-dialog[open]) { overflow:hidden; }
 .welcome-steps .goal-share button { margin:0; font-size:14px; min-height:40px; }
 .welcome-steps .goal-share input[type=checkbox] { width:auto; margin:0; }
 .welcome-steps .goal-share canvas { width:min(100%,30dvh,300px); }
+
+/* Only the interactive board opts into viewport-fit=cover. */
+html:has(.app.board-app), body:has(.app.board-app) {
+  background:var(--board-edge,#11614c);
+}
+.app.board-app {
+  --safe-top:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-bottom,0px);
+  --safe-side:max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px));
+  padding:var(--safe-top) var(--safe-side) var(--safe-bottom);
+}
+.app.board-app::before, .app.board-app::after {
+  content:""; position:fixed; inset-inline:0; z-index:2000;
+  background:var(--accent); pointer-events:none;
+}
+.app.board-app::before { top:0; height:var(--safe-top); }
+.app.board-app::after { bottom:0; height:var(--safe-bottom); }
+.app.board-app .welcome-dialog {
+  border-top:var(--safe-top) solid var(--accent);
+  border-bottom:var(--safe-bottom) solid var(--accent);
+  padding-inline:var(--safe-side);
+}
+.app.board-app dialog:not(.welcome-dialog) {
+  inset:var(--safe-top) var(--safe-side) var(--safe-bottom);
+  max-width:calc(100% - 2 * var(--safe-side) - 16px);
+  max-height:min(94dvh,100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
+}
+.app.board-app :is(.modal-overlay,.tutorial-overlay) {
+  padding:calc(16px + var(--safe-top)) calc(16px + var(--safe-side)) calc(16px + var(--safe-bottom));
+}
+.app.board-app :is(.modal-content,.tutorial-card) { max-height:100%; overflow-y:auto; }
+.app.board-app .completion-banner { bottom:calc(20px + var(--safe-bottom)); }
+.app.board-app .bucket-toast { bottom:calc(24px + var(--safe-bottom)); }
