@@ -2385,3 +2385,14 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .app.board-app :is(.modal-content,.tutorial-card) { max-height:100%; overflow-y:auto; }
 .app.board-app .completion-banner { bottom:calc(20px + var(--safe-bottom)); }
 .app.board-app .bucket-toast { bottom:calc(24px + var(--safe-bottom)); }
+
+.bucket-list__form-actions { flex-wrap:wrap; }
+@media (max-width: 540px) {
+  .annual .annual-add { flex-wrap:wrap; }
+  .annual .annual-add input { flex:1 0 100%; box-sizing:border-box; }
+  .annual .annual-add :is(select,button) { flex:1; }
+  .annual .annual-add > *, .bucket-list .bucket-list__form :is(input,select,textarea),
+  .bucket-list .bucket-list__action-input input, .onboarding__input-wrap .onboarding__input {
+    min-height:44px; font-size:16px;
+  }
+}

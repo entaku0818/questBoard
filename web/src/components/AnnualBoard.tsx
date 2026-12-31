@@ -28,6 +28,7 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
     }
   })
   const data = cloud ?? local
+  const [plannedMonth, setPlannedMonth] = useState(0)
   const [filter, setFilter] = useState(-1)
   const [showLogin, setShowLogin] = useState(false)
   const [sharing, setSharing] = useState<string[]>()
@@ -99,7 +100,7 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
     <div className="year-switch">
       {[-1,1].map(step => <button key={step} aria-label={step < 0 ? '前年' : '翌年'}
         disabled={year + step < 1000 || year + step > 9999}
-        onClick={() => { setYear(year+step); setFilter(-1); setMessage('') }}>
+        onClick={() => { setYear(year+step); setPlannedMonth(0); setFilter(-1); setMessage('') }}>
         {step < 0 ? '‹' : '›'}</button>)}
       <h2>{year}年のやりたいこと</h2>
     </div>
@@ -142,18 +143,20 @@ export default function AnnualBoard({ cloud, login }: { login?: React.ReactNode;
         const month = Number(fields.get('month'))
         if (title && save([...data.goals, { title, month, year, id: crypto.randomUUID() }])) {
           if (!goals.length) setSharing([title])
-          form.reset()
+          const input = form.querySelector<HTMLInputElement>('input[name="title"]')!
+          input.value = ''
+          if (goals.length) input.focus()
           if (filter !== month) setFilter(-1)
         }
       }}>
-        <input name="title" aria-label="やりたいこと" required maxLength={150} placeholder="やりたいことを入力"/>
-        <select key={year + '-' + filter} name="month" aria-label="予定月" defaultValue={Math.max(filter,0)}>
+        <input name="title" enterKeyHint="done" aria-label="やりたいこと" required maxLength={150} placeholder="やりたいことを入力"/>
+        <select name="month" aria-label="予定月" value={plannedMonth} onChange={e => setPlannedMonth(Number(e.target.value))}>
           {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
         </select>
         <button className="primary">追加</button>
       </form>
       <div className="months">{['すべて', ...months].map((m,i) =>
-        <button key={m} aria-pressed={filter === i-1} onClick={() => setFilter(i-1)}>{m}</button>)}</div>
+        <button key={m} aria-pressed={filter === i-1} onClick={() => { setFilter(i-1); setPlannedMonth(Math.max(i-1,0)) }}>{m}</button>)}</div>
     </>}
     {message && <p role="alert">{message}</p>}
     {!visible.length && <p className="annual-empty">{review ? '達成したことがここに並びます。' : filter < 0 ? 'まずは、今年やりたいことをひとつ。' : 'この月の予定はまだありません。'}</p>}

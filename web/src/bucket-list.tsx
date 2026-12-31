@@ -86,6 +86,7 @@ export default function BucketList() {
   const [actionInputs, setActionInputs] = useState<Record<string, string>>({})
   const [onboarding, setOnboarding] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
+  const rapidField = useRef<HTMLInputElement>(null)
   const [rapidInput, setRapidInput] = useState('')
   const [completionBanner, setCompletionBanner] = useState<CompletionBanner | null>(null)
   const [gachaSuggestion, setGachaSuggestion] = useState<{ title: string; category: string } | null>(null)
@@ -173,6 +174,11 @@ export default function BucketList() {
         createdAt: new Date().toISOString(),
       }
       saveItems([...items, newItem])
+      if (e.nativeEvent.submitter?.value === 'continue') {
+        setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
+        e.currentTarget.querySelector('input').focus()
+        return
+      }
     }
     closeForm()
   }
@@ -313,6 +319,7 @@ export default function BucketList() {
       createdAt: new Date().toISOString(),
     }])
     setRapidInput('')
+    rapidField.current?.focus()
   }
 
   if (onboarding) {
@@ -340,12 +347,12 @@ export default function BucketList() {
 
           <div className="onboarding__input-wrap">
             <input
-              className="onboarding__input"
+              className="onboarding__input" ref={rapidField}
               type="text"
               placeholder="例: 富士山に登る、英語を話せるようになる..."
               value={rapidInput}
               onChange={(e) => setRapidInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && addRapidItem()}
+              onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && addRapidItem()}
               maxLength={100}
               autoFocus
             />
@@ -576,6 +583,7 @@ export default function BucketList() {
               />
               <div className="bucket-list__form-actions">
                 <button type="submit" className="btn btn--primary">保存</button>
+                {editingId === null && <button type="submit" value="continue" className="btn">保存して続ける</button>}
                 <button type="button" className="btn" onClick={closeForm}>
                   キャンセル
                 </button>
@@ -647,7 +655,7 @@ export default function BucketList() {
                       placeholder="アクションを追加... (Enter)"
                       value={actionInputs[item.id] || ''}
                       onChange={(e) => setActionInputs({ ...actionInputs, [item.id]: e.target.value })}
-                      onKeyDown={(e) => e.key === 'Enter' && addAction(item.id)}
+                      onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && addAction(item.id)}
                       maxLength={100}
                     />
                     <button onClick={() => addAction(item.id)}>追加</button>

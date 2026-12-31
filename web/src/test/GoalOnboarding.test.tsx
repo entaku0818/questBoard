@@ -81,3 +81,18 @@ test('使い方を何度開いて閉じても初回設定や目標を変更し�
   expect(localStorage.getItem('questboard-welcome-draft')).toBeNull()
   expect(localStorage.getItem('questboard-annual-v1')).toBe('[{"title":"既存"}]')
 })
+
+test('変換の確定では進まず、Enterで次の欄に移り複数行を展開する', () => {
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  const first = screen.getByLabelText('目標 1')
+  fireEvent.change(first, {target:{value:'旅行'}})
+  fireEvent.keyDown(first, {key:'Enter', isComposing:true})
+  expect(screen.queryByLabelText('目標 2')).toBeNull()
+  fireEvent.keyDown(first, {key:'Enter'})
+  const next = screen.getByLabelText('目標 2')
+  expect(next).toHaveFocus()
+  fireEvent.paste(next, {clipboardData:{getData:() => '読書\r\n\n 登山 '}})
+  expect(next).toHaveValue('読書')
+  expect(screen.getByLabelText('目標 3')).toHaveValue('登山')
+  expect(screen.getByLabelText('目標 3')).toHaveFocus()
+})

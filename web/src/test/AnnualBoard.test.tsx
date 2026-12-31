@@ -92,3 +92,13 @@ test('未ログインの年間ボードでは共有画面を閉じた後に同�
   fireEvent.click(screen.getByText('あとで'))
   expect(screen.getByText('旅行')).toBeVisible()
 })
+
+test('連続追加では予定月を維持し、入力欄に戻る', () => {
+  render(<AnnualBoard/>)
+  fireEvent.change(screen.getByLabelText('予定月'), {target:{value:'5'}})
+  add('旅行')
+  add('読書')
+  expect(screen.getByLabelText('読書の予定月')).toHaveValue('5')
+  expect(screen.getByLabelText('やりたいこと')).toHaveValue('')
+  expect(screen.getByLabelText('やりたいこと')).toHaveFocus()
+})
