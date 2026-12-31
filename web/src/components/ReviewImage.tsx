@@ -63,32 +63,15 @@ export default function ReviewImage({ heading, titles, count, total, sample, pla
     ctx.save()
     ctx.translate(0,513)
     ctx.scale(.9,.9)
-    const sun = ctx.createLinearGradient(0,115,0,379)
-    sun.addColorStop(0,'#ffd474')
-    sun.addColorStop(1,'#ff9b44')
-    for (const radius of [167,132]) {
-      ctx.fillStyle = radius === 167 ? '#ffdf893d' : sun
-      ctx.beginPath()
-      ctx.arc(1000,247,radius,0,Math.PI*2)
-      ctx.fill()
-    }
-    fill('M440 558Q720 360 799 350T1027 278T1210 201V630H440Z',color+'45')
-    fill('M0 504Q200 426 426 499T811 423T1200 302V630H0Z',color+'70')
-    fill('M0 571Q269 478 474 542C750 621 799 293 1034 292Q1102 292 1200 330V630H0Z',color+'b0')
-    fill('M1034 292C866 343 1099 361 971 419S784 476 915 577L749 590C682 449 949 438 983 380S878 339 1034 292Z','#ffe1a4')
-    stroke('M1034 292V193','#124f43',6)
-    fill('M1037 195q19 -6 39 4t42 3l-12 22 9 18q-21 7 -42 -3t-36 -4Z','#d95537')
-    for (const [x,y,scale] of [[1140,323,1.4],[1094,364,.92],[1188,286,2]]) {
-      ctx.save()
-      ctx.translate(x,y)
-      ctx.scale(scale,scale)
-      fill('M0 0l-10 23h5l-10 18h7l-13 22h18v10h6V63h18L8 41h7L5 23h5Z',color)
-      ctx.restore()
-    }
-    fill('M0 494C244 427 460 650 800 558Q1007 505 1200 382V630H0Z',color)
-    fill('M0 563Q189 500 424 567T807 592T1200 488V630H0Z','#001b2545')
+    ctx.fillStyle = '#ffcd72'
+    ctx.beginPath()
+    ctx.arc(920,337,92,0,Math.PI*2)
+    ctx.fill()
+    fill('M0 496C260 436 420 567 715 461S1030 438 1200 443V630H0Z',color+'45')
+    fill('M0 556C330 487 510 649 805 459Q950 370 1034 370Q1120 370 1200 406V630H0Z',color)
+    stroke('M1034 370V258',color,6)
+    fill('M1037 258L1108 281L1037 305Z','#d95537')
     ctx.restore()
-    stroke('M795 549q14 -3 24 9q4 -15 21 -20M850 503q9 -2 17 6q5 -10 14 -12M897 575q12 -4 18 5q6 -12 16 -11',color,4)
 
     ctx.fillStyle = color
     ctx.beginPath()
