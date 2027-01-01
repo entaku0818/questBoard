@@ -104,23 +104,44 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const [editError, setEditError] = useState('')
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
   const [pendingRecord,setPendingRecord] = useState<Goal>()
+  const [conflicting,setConflicting] = useState<string[]>([])
   const [opened, setOpened] = useState<Goal>()
   function openRecord(goal:Goal) {
     if (waiting) return
-    setOpened(data.goals.find(g => g.id === goal.id && g.year === goal.year))
+    const original = data.goals.find(g => g.id === goal.id && g.year === goal.year)
+    setOpened(original)
+    setConflicting([])
     setBackground(false)
     setPendingRecord(undefined)
     setEditError('')
     try {
       const saved = JSON.parse(localStorage.getItem(editKey(goal)) ?? 'null')
       if (saved?.id === goal.id && saved.year === goal.year) {
-        if (!goal.date && saved.date) {
-          // Editing a plan must never mark it complete.
-          setPendingRecord(saved)
-          setDraft({...goal, title:saved.title, month:saved.month ?? goal.month})
-        } else {
-          setDraft({...goal, ...saved, photo:saved.photo ?? undefined})
+        const restored = {...goal}
+        const conflicts: string[] = []
+        const labels = {title:'目標名',month:'予定月',date:'達成日',note:'感想',photo:'写真'}
+        for (const field of ['title','month','date','note','photo'] as const) {
+          if (saved.edits && !Object.hasOwn(saved.edits,field)) continue
+          if (!saved.edits && !Object.hasOwn(saved, field)) continue
+          const value = saved[field] ?? undefined
+          if (value === original?.[field]) continue
+          const previous = saved.edits?.[field] ?? undefined
+          if (original?.[field] !== previous) {
+            conflicts.push(labels[field])
+          }
+          Object.assign(restored,{[field]:value})
         }
+        if (saved.recordDate && !original?.date && saved.edits &&
+            !Object.hasOwn(saved.edits,'date') && ('note' in saved || 'photo' in saved)) {
+          restored.date = saved.recordDate
+          if (!conflicts.includes('達成日')) conflicts.push('達成日')
+        }
+        setConflicting(conflicts)
+        if (!goal.date && restored.date) {
+          // Editing a plan must never mark it complete.
+          setPendingRecord(restored)
+          setDraft({...goal, title:restored.title, month:restored.month})
+        } else setDraft(restored)
         return
       }
     } catch { /* Fall back to the original record. */ }
@@ -131,7 +152,17 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     try {
       const {id,year,title,month} = goal
       const {date,note,photo} = pendingRecord ?? goal
-      localStorage.setItem(editKey(goal), JSON.stringify({id,year,title,month,date,note,photo:photo ?? null}))
+      // Save only edited fields. A restored title must not roll back a newer reflection.
+      const edits: Record<string, string | number | null> = {}
+      const values = {title,month,date,note,photo}
+      const changes: Record<string, string | number | null> = {}
+      for (const field of ['title','month','date','note','photo'] as const) {
+        if (values[field] === opened?.[field]) continue
+        // Avoid storing a second copy of the original photo. Ask before replacing an existing one.
+        edits[field] = field === 'photo' && opened?.photo ? 'existing-photo' : opened?.[field] ?? null
+        changes[field] = values[field] ?? null
+      }
+      localStorage.setItem(editKey(goal), JSON.stringify({id,year,edits,recordDate:date,...changes}))
       setEditError('')
     } catch { setEditError('下書きを保存できません。ブラウザの空き容量をご確認ください。') }
   }
@@ -269,10 +300,23 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         <p role="status">保存中… 完了するまで下書きを保持します。</p>
         <button type="button" onClick={() => setBackground(true)}>閉じて待つ</button>
       </>}
-      <form inert={waiting} onSubmit={e => {
+      {conflicting.length > 0 && <section>
+        <p role="alert">保存済みの内容と下書きが異なります（{conflicting.join('・')}）。どちらを使いますか？</p>
+        <p>保存済みの目標名　{opened?.title}</p>
+        <p>予定月　{months[opened?.month ?? 0]}</p>
+        {opened?.date && <p>達成日　{opened.date}</p>}
+        {opened?.note && <p>感想　{opened.note}</p>}
+        {opened?.photo && <img src={opened.photo} alt="保存済みの写真"/>}
+        {pendingRecord?.note && <p>下書きの感想　{pendingRecord.note}</p>}
+        {pendingRecord?.photo && <img src={pendingRecord.photo} alt="下書きの写真"/>}
+        <button type="button" onClick={() => setConflicting([])}>下書きを使って編集</button>
+        <button type="button" onClick={() => discardRecord(draft)}>下書きを破棄して閉じる</button>
+        <button type="button" onClick={() => setDraft(undefined)}>あとで確認</button>
+      </section>}
+      <form inert={waiting || conflicting.length > 0} onSubmit={e => {
         e.preventDefault()
         const title = draft.title.trim()
-        if (!title || waiting || busy) return
+        if (!title || waiting || busy || conflicting.length) return
         const latest = currentRecord(draft)
         if (!latest) return
         if (cloud) editRecord(draft)

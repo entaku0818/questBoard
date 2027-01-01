@@ -242,3 +242,39 @@ test('取り込み中の端末の記録はログアウト後のゲストや別�
   expect(life).not.toHaveBeenCalled()
   expect(screen.getByRole('status')).toHaveTextContent('ログイン')
 })
+
+test('目標名だけの下書きを復元しても別端末で更新した感想・写真・予定月を残す', () => {
+  const year = new Date().getFullYear()
+  const goal = {id:'a',year,month:2,title:'旅',date:year+'-02-01',note:'旧',photo:'old'}
+  const save = vi.fn(()=>true)
+  const cloud = {goals:[goal],status:'同期済み',save}
+  const view = render(<AnnualBoard owner="a" cloud={cloud}/>)
+  fireEvent.click(screen.getByText('旅'))
+  fireEvent.change(screen.getByLabelText('やりたいこと'),{target:{value:'旅の記録'}})
+  view.unmount()
+  const latest = {...goal,note:'最新',month:4,photo:'new'}
+  render(<AnnualBoard owner="a" cloud={{...cloud,goals:[latest]}}/>)
+  fireEvent.click(screen.getByText('旅'))
+  expect(screen.getByLabelText('感想')).toHaveValue('最新')
+  expect(screen.getByAltText('写真のプレビュー')).toHaveAttribute('src','new')
+  fireEvent.click(screen.getByText('保存'))
+  expect(save).toHaveBeenCalledWith([expect.objectContaining({...latest,title:'旅の記録'})],undefined,false,expect.any(Function))
+})
+
+test('下書きと保存済みの感想が競合した場合は明示的に選ぶまで書き込まない', () => {
+  const year = new Date().getFullYear()
+  const goal = {id:'a',year,month:2,title:'旅',date:year+'-02-01',note:'旧'}
+  const save = vi.fn(()=>true)
+  const cloud = {goals:[goal],status:'同期済み',save}
+  const view = render(<AnnualBoard owner="a" cloud={cloud}/>)
+  fireEvent.click(screen.getByText('旅'))
+  fireEvent.change(screen.getByLabelText('感想'),{target:{value:'書きかけ'}})
+  view.unmount()
+  render(<AnnualBoard owner="a" cloud={{...cloud,goals:[{...goal,note:'最新'}]}}/>)
+  fireEvent.click(screen.getByText('旅'))
+  expect(screen.getByRole('alert')).toHaveTextContent('感想')
+  fireEvent.submit(screen.getByLabelText('感想').closest('form')!)
+  expect(save).not.toHaveBeenCalled()
+  fireEvent.click(screen.getByText('下書きを使って編集'))
+  expect(screen.getByLabelText('感想')).toHaveValue('書きかけ')
+})
