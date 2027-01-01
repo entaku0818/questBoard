@@ -49,7 +49,9 @@ test('ログイン時に連携元を取り込み、他の人生リスト項目�
   localStorage.setItem('questboard-bucket-list', JSON.stringify([{id:'hike',title:'登山',status:'未着手'}]))
   store.set('users/test',{bucketList:[{id:'other',status:'進行中'}]})
   render(<SyncedAnnualBoard uid="test"/>)
+  fireEvent.click(await screen.findByText('自分の目標を取り込む'))
   fireEvent.click(await screen.findByLabelText('登山を達成'))
+  expect(localStorage.getItem('questboard-bucket-list')).toBeNull()
   fireEvent.click(screen.getByText('保存'))
   await waitFor(() => expect(store.get('users/test')).toMatchObject({
     bucketList:[{id:'other',status:'進行中'},{id:'hike',status:'完了'}]
@@ -75,4 +77,17 @@ test('クラウドの並べ替えで他端末の感想を上書きせず、再�
   view.unmount()
   render(<SyncedAnnualBoard uid="sort"/>)
   expect((await screen.findAllByRole('article'))[0]).toHaveTextContent('旅行')
+})
+
+test('別アカウントへの端末リストの自動取り込みを防ぐ',async()=>{
+  localStorage.clear()
+  const key = 'questboard-bucket-list'
+  const local = JSON.stringify([{id:'private',title:'端末の記録'}])
+  localStorage.setItem(key,local)
+  render(<SyncedAnnualBoard uid="shared-device"/>)
+  fireEvent.click(await screen.findByText('端末に残す'))
+  await screen.findByText('Googleアカウントに同期済み')
+  expect(localStorage.getItem(key)).toBe(local)
+  expect(store.has('users/shared-device')).toBe(false)
+  localStorage.clear()
 })

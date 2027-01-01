@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import GoalInputs from './components/GoalInputs'
 import ReorderList from './components/ReorderList'
+import BoardLoading from './components/BoardLoading'
 import LifeShare from './components/LifeShare'
 import ShareCard from './components/ShareCard'
 import StatsCard from './components/StatsCard'
@@ -74,6 +75,7 @@ export default function BucketList({ planned, plan }: {
   const [items, setItems] = useState<BucketItem[]>([])
   const [user, setUser] = useState<User | null>(null)
   const [shareToken,setShareToken] = useState<string>()
+  const [syncError,setSyncError] = useState('')
   const [loadedUid, setLoadedUid] = useState<string>()
   const [showStats, setShowStats] = useState(false)
   const [filterStatus, setFilterStatus] = useState('すべて')
@@ -135,7 +137,7 @@ export default function BucketList({ planned, plan }: {
   // マウント後にlocalStorageから読み込み（hydration mismatch回避）
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY)
+      const raw = auth.currentUser ? null : localStorage.getItem(STORAGE_KEY)
       if (raw) setItems(JSON.parse(raw))
     } catch { /* silent */ }
     const onboardingDone = localStorage.getItem('questboard-onboarding-done') === 'true'
@@ -155,15 +157,13 @@ export default function BucketList({ planned, plan }: {
   useEffect(() => {
     if (!user) return
     const ref = doc(db, 'users', user.uid)
-    const unsub = onSnapshot(ref, (snap) => {
-      if (snap.exists()) {
-        const newItems = snap.data().bucketList ?? []
-        setItems(newItems)
-        setLoadedUid(user.uid)
-        setShareToken(snap.data().lifeShare?.token)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
-      }
-    })
+    const unsub = onSnapshot(ref, {includeMetadataChanges:true}, (snap) => {
+      if (snap.metadata.fromCache && !snap.exists()) return
+      const data = snap.data()
+      setItems(data?.bucketList ?? [])
+      setLoadedUid(user.uid)
+      setShareToken(snap.metadata.hasPendingWrites ? undefined : data?.lifeShare?.token)
+    }, () => setSyncError('人生リストを読み込めません。再読み込みしてください。'))
     return unsub
   }, [user])
 
@@ -174,10 +174,11 @@ export default function BucketList({ planned, plan }: {
       const { beforeAnnual, ...manual } = item
       return manual
     })
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
+    if (!user) localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
     setItems(newItems)
     if (user) {
       setDoc(doc(db, 'users', user.uid), { bucketList: newItems, updatedAt: Date.now() }, { merge: true })
+        .catch(() => setSyncError('人生リストを保存できませんでした。再読み込みして内容をご確認ください。'))
     }
   }
 
@@ -369,6 +370,9 @@ export default function BucketList({ planned, plan }: {
     changeRapid('')
     rapidField.current?.focus()
   }
+
+  if (syncError) return <p role="alert">{syncError}</p>
+  if (auth.currentUser && loadedUid !== auth.currentUser.uid) return <BoardLoading message="人生リストを同期中…"/>
 
   if (onboarding) {
     return (

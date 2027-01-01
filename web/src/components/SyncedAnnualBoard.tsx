@@ -11,6 +11,8 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
   const [goals, setGoals] = useState<Goal[] | null>(null)
   const [status, setStatus] = useState('同期中…')
   const [error, setError] = useState('')
+  const [importCount,setImportCount] = useState(0)
+  const [choice,setChoice] = useState<'import'|'skip'>()
   const [attempt, retry] = useState(0)
 
   useEffect(() => {
@@ -22,22 +24,33 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
       // Keep the original until every document has been acknowledged. Replays never replace cloud edits.
       const raw = localStorage.getItem(key)
       const owner = localStorage.getItem(key + '-owner')
-      if (raw && (!owner || owner === uid)) {
+      const lifeKey = 'questboard-bucket-list'
+      const lifeRaw = localStorage.getItem(lifeKey)
+      const lifeOwner = localStorage.getItem(lifeKey+'-owner')
+      const localItems: {id:string}[] = lifeRaw && (!lifeOwner || lifeOwner === uid) ? JSON.parse(lifeRaw) : []
+      // Old versions also cached signed-in lists here. Never assume the current account owns them.
+      if (localItems.length && !choice && !lifeOwner) {
+        setImportCount(localItems.length)
+        return
+      }
+      if (localItems.length && choice !== 'skip') {
+        localStorage.setItem(lifeKey+'-owner',uid)
+        const userRef = doc(db,'users',uid)
+        await runTransaction(db, async tx => {
+          const user = await tx.get(userRef)
+          const items = user.data()?.bucketList ?? []
+          const ids = new Set(items.map((item: {id:string}) => item.id))
+          const missing = localItems.filter(item => !ids.has(item.id))
+          if (missing.length) tx.set(userRef, {bucketList:[...items,...missing]}, {merge:true})
+        })
+        if (cancelled) return
+        if (localStorage.getItem(lifeKey) !== lifeRaw) throw new Error('Local list changed')
+        localStorage.removeItem(lifeKey)
+        localStorage.removeItem(lifeKey+'-owner')
+      }
+      if (raw && (!owner || owner === uid) && choice !== 'skip') {
         const local: Goal[] = JSON.parse(raw)
-        const linkedIds = new Set(local.flatMap(g => g.bucketId ? [g.bucketId] : []))
-        const linked = linkedIds.size ? JSON.parse(localStorage.getItem('questboard-bucket-list') ?? '[]')
-          .filter((item: {id:string}) => linkedIds.has(item.id)) : []
         localStorage.setItem(key + '-owner', uid)
-        if (linked.length) {
-          const userRef = doc(db,'users',uid)
-          await runTransaction(db, async tx => {
-            const user = await tx.get(userRef)
-            const items = user.data()?.bucketList ?? []
-            const ids = new Set(items.map((item: {id:string}) => item.id))
-            const missing = linked.filter((item: {id:string}) => !ids.has(item.id))
-            if (missing.length) tx.set(userRef, { bucketList:[...items,...missing] }, { merge:true })
-          })
-        }
         for (let i = 0; i < local.length; i += 10) {
           if (cancelled) return
           const group = local.slice(i,i+10)
@@ -65,7 +78,7 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
       if (!cancelled) setError('取り込みに失敗しました。このブラウザの目標は残っています。')
     })
     return () => { cancelled = true; unsubscribe?.() }
-  }, [uid, attempt])
+  }, [uid, attempt, choice])
 
   function save(next: Goal[], updateLife?: UpdateLife, sorting = false) {
     if (!goals) return false
@@ -102,6 +115,13 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
 
   if (error) return <main className="annual"><p role="alert">{error}</p>
     <button onClick={() => { setError(''); setGoals(null); retry(n => n+1) }}>再接続</button></main>
+  if (importCount && !choice) return <main className="annual">
+    <h2>このブラウザの目標を取り込みますか？</h2>
+    <p>人生リスト{importCount}件と端末の年間目標をログイン中のアカウントに追加します。同じIDの目標はクラウドの内容を優先します。</p>
+    <p>共用端末など、ご自身の記録か分からない場合は端末に残してください。</p>
+    <button className="primary" onClick={() => setChoice('import')}>自分の目標を取り込む</button>
+    <button onClick={() => setChoice('skip')}>端末に残す</button>
+  </main>
   if (!goals) return <BoardLoading message="年間ボードを同期中…"/>
   return <AnnualBoard owner={uid} life={life} cloud={{ goals, save, status }}/>
 }
