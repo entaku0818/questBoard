@@ -27,7 +27,15 @@ export default function AuthButton() {
   }
 
   async function handleLogout() {
-    await signOut(auth)
+    setSyncing(true)
+    setError('')
+    try {
+      await signOut(auth)
+    } catch {
+      setError('ログアウトできませんでした。もう一度お試しください。')
+    } finally {
+      setSyncing(false)
+    }
   }
 
   if (user) {
@@ -35,7 +43,10 @@ export default function AuthButton() {
       <div className="auth-user">
         <img src={user.photoURL || ''} alt="" className="auth-avatar" />
         <span className="auth-name">{user.displayName?.split(' ')[0]}</span>
-        <button className="btn btn--ghost btn--sm" onClick={handleLogout}>ログアウト</button>
+        <button className="btn btn--ghost btn--sm" onClick={handleLogout} disabled={syncing}>
+          {syncing ? 'ログアウト中…' : 'ログアウト'}
+        </button>
+        {error && <small role="alert">{error}</small>}
       </div>
     )
   }
