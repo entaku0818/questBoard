@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import GoalInputs from './components/GoalInputs'
 import ReorderList from './components/ReorderList'
 import ShareCard from './components/ShareCard'
 import StatsCard from './components/StatsCard'
@@ -92,7 +93,7 @@ export default function BucketList({ planned, plan }: {
   const [actionInputs, setActionInputs] = useState<Record<string, string>>({})
   const [onboarding, setOnboarding] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
-  const rapidField = useRef<HTMLTextAreaElement>(null)
+  const rapidField = useRef<HTMLInputElement>(null)
   const [rapidInput, setRapidInput] = useState('')
   const [completionBanner, setCompletionBanner] = useState<CompletionBanner | null>(null)
   const [gachaSuggestion, setGachaSuggestion] = useState<{ title: string; category: string } | null>(null)
@@ -193,7 +194,7 @@ export default function BucketList({ planned, plan }: {
       saveItems([...items, ...additions])
       if (e.nativeEvent.submitter?.value === 'continue') {
         setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
-        e.currentTarget.querySelector('textarea').focus()
+        e.currentTarget.querySelector('input').focus()
         return
       }
     }
@@ -358,22 +359,12 @@ export default function BucketList({ planned, plan }: {
           </div>
 
           <div className="onboarding__input-wrap">
-            <textarea className="onboarding__input" ref={rapidField}
-              rows={Math.min(6,rapidInput.split('\n').length)}
-              placeholder="やりたいことを入力（複数行OK）"
-              value={rapidInput} onChange={e => setRapidInput(e.target.value)}
-              onKeyDown={e => {
-                if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
-                e.preventDefault()
-                addRapidItem()
-              }}
-              autoFocus
-            />
-            <button className="onboarding__add-btn" disabled={rapidTooLong} onClick={addRapidItem}>
+            <GoalInputs rows={rapidInput.split('\n')} change={rows => setRapidInput(rows.join('\n'))}
+              limit={100} firstRef={rapidField} autoFocus/>
+            <button className="onboarding__add-btn" disabled={!rapidTitles.length || rapidTooLong} onClick={addRapidItem}>
               {rapidTitles.length > 1 ? rapidTitles.length+'件追加' : '追加'}
             </button>
           </div>
-          {rapidTooLong && <p role="alert">1行100文字以内で入力してください。</p>}
 
 
           {items.length > 0 && (
@@ -572,16 +563,9 @@ export default function BucketList({ planned, plan }: {
             <form className="bucket-list__form" onSubmit={handleSubmit}>
               {editingId !== null ? <input type="text" placeholder="タイトル *" value={form.title}
                 onChange={e => setForm({ ...form, title:e.target.value })} required maxLength={100} autoFocus/>
-                : <textarea placeholder="タイトル *" required autoFocus value={form.title}
-                  rows={Math.min(6,form.title.split('\n').length)}
-                  onChange={e => setForm({ ...form, title:e.target.value })}
-                  onKeyDown={e => {
-                    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
-                    e.preventDefault()
-                    e.currentTarget.form?.requestSubmit()
-                  }}/>}
-              {editingId === null && <small>{titles.length > 1 ? titles.length+'件に同じカテゴリ・期限・状態・メモを適用します。' : '複数行を貼り付けると、1行ずつ追加できます。'}</small>}
-              {tooLong && <p role="alert">1行100文字以内で入力してください。</p>}
+                : <GoalInputs rows={form.title.split('\n')} limit={100} autoFocus
+                    change={rows => setForm({ ...form, title:rows.join('\n') })}/>}
+              {editingId === null && titles.length > 1 && <small>{titles.length}件に同じカテゴリ・期限・状態・メモを適用します。</small>}
               <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
                 {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
               </select>
@@ -601,8 +585,8 @@ export default function BucketList({ planned, plan }: {
                 rows={3}
               />
               <div className="bucket-list__form-actions">
-                <button type="submit" className="btn btn--primary" disabled={tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
-                {editingId === null && <button type="submit" value="continue" disabled={tooLong} className="btn">保存して続ける</button>}
+                <button type="submit" className="btn btn--primary" disabled={!titles.length || tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
+                {editingId === null && <button type="submit" value="continue" disabled={!titles.length || tooLong} className="btn">保存して続ける</button>}
                 <button type="button" className="btn" onClick={closeForm}>
                   キャンセル
                 </button>

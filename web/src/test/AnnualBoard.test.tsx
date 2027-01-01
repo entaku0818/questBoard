@@ -8,7 +8,7 @@ beforeEach(() => {
 })
 
 function add(title: string) {
-  fireEvent.change(screen.getByLabelText('やりたいこと'), { target: { value: title } })
+  fireEvent.change(screen.getByLabelText('目標 1'), { target: { value: title } })
   fireEvent.click(screen.getByText('追加'))
 }
 
@@ -99,17 +99,20 @@ test('連続追加では予定月を維持し、入力欄に戻る', () => {
   add('旅行')
   add('読書')
   expect(screen.getByLabelText('読書の予定月')).toHaveValue('5')
-  expect(screen.getByLabelText('やりたいこと')).toHaveValue('')
-  expect(screen.getByLabelText('やりたいこと')).toHaveFocus()
+  expect(screen.getByLabelText('目標 1')).toHaveValue('')
+  expect(screen.getByLabelText('目標 1')).toHaveFocus()
 })
 
 test('複数行の目標を空行を除いて同じ月に追加する', () => {
   render(<AnnualBoard/>)
   fireEvent.change(screen.getByLabelText('予定月'), {target:{value:'7'}})
-  const field = screen.getByLabelText('やりたいこと')
-  fireEvent.change(field, {target:{value:'旅行\n'+'あ'.repeat(151)}})
+  const field = screen.getByLabelText('目標 1')
+  fireEvent.paste(field,{clipboardData:{getData:() => '旅行\n'+'あ'.repeat(151)}})
   expect(screen.getByText('2件追加')).toBeDisabled()
-  fireEvent.change(field, {target:{value:' 旅行 \r\n  \n登山'}})
+  fireEvent.click(screen.getByLabelText('目標 2 を削除'))
+  field.select()
+  fireEvent.paste(field,{clipboardData:{getData:() => ' 旅行 \r\n  \n登山'}})
+  expect(screen.getByLabelText('目標 2')).toHaveFocus()
   fireEvent.click(screen.getByText('2件追加'))
   expect(screen.getByLabelText('旅行の予定月')).toHaveValue('7')
   expect(screen.getByLabelText('登山の予定月')).toHaveValue('7')
@@ -151,4 +154,18 @@ test('予定月を絞って並べ替えても他の月の位置と連携を維�
   render(<AnnualBoard/>)
   expect(screen.getAllByRole('article').map(row => row.querySelector('b')?.textContent)).toEqual(['川','山','海'])
   expect(screen.getAllByText('人生リストから')).toHaveLength(3)
+})
+
+test('年間ボードもEnterで保存せず次の目標に移動し、空行は登録しない', () => {
+  render(<AnnualBoard/>)
+  const first = screen.getByLabelText('目標 1')
+  fireEvent.change(first,{target:{value:'旅行'}})
+  fireEvent.keyDown(first,{key:'Enter',isComposing:true})
+  expect(screen.queryByLabelText('目標 2')).toBeNull()
+  fireEvent.keyDown(first,{key:'Enter'})
+  expect(screen.getByLabelText('目標 2')).toHaveFocus()
+  expect(screen.queryByRole('article')).toBeNull()
+  fireEvent.click(screen.getByText('追加'))
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(screen.queryByLabelText('目標 2')).toBeNull()
 })

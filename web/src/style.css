@@ -1564,27 +1564,6 @@ button:hover { background: var(--accent-hover); }
   width: 100%;
 }
 
-.onboarding__input {
-  flex: 1;
-  background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--text);
-  font-size: 1rem;
-  padding: 12px 16px;
-  outline: none;
-  transition: border-color 0.2s;
-}
-
-.onboarding__input:focus {
-  border-color: var(--accent);
-  background: white;
-}
-
-.onboarding__input::placeholder {
-  color: var(--text-muted);
-}
-
 .onboarding__add-btn {
   background: var(--accent);
   color: #fff;
@@ -2174,7 +2153,7 @@ button:hover { background: var(--accent-hover); }
 .annual-summary progress { width:100%; height:10px; accent-color:var(--accent); margin-top:8px; }
 .annual nav button { border:none; font-weight:600; }
 .annual-add { margin:20px 0 12px; }
-.annual-add textarea { flex:1; font-size:16px; }
+
 .annual .months { flex-wrap:wrap; gap:2px; margin-bottom:20px; }
 .annual .months button { border:none; padding:9px; font-size:13px; }
 .annual article { border-bottom:1px solid var(--border); padding:10px 0; }
@@ -2389,15 +2368,15 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .bucket-list__form-actions { flex-wrap:wrap; }
 @media (max-width: 540px) {
   .annual .annual-add { flex-wrap:wrap; }
-  .annual .annual-add textarea { flex:1 0 100%; box-sizing:border-box; }
-  .annual .annual-add :is(select,button) { flex:1; }
+
+  .annual .annual-add > :is(select,button) { flex:1; }
   .annual .annual-add > *, .bucket-list .bucket-list__form :is(input,select,textarea),
-  .bucket-list .bucket-list__action-input input, .onboarding__input-wrap .onboarding__input {
+  .bucket-list .bucket-list__action-input input {
     min-height:44px; font-size:16px;
   }
 }
 
-.annual .annual-add textarea, .onboarding__input-wrap textarea, .bucket-list__form textarea {
+.bucket-list__form textarea {
   min-width:0; resize:vertical; line-height:1.45; font-family:inherit;
 }
 .onboarding__input-wrap { align-items:center; }
@@ -2476,3 +2455,25 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .sort-content li[data-drop=after] { box-shadow:inset 0 -3px var(--accent); }
 .sort-actions { display:flex; justify-content:flex-end; gap:8px; }
 .sort-actions button:last-child { background:var(--accent); color:white; }
+
+.board-app .annual-add, .board-app .onboarding__input-wrap { flex-wrap:wrap; }
+.board-app .goal-inputs {
+  display:flex; flex-direction:column; gap:8px;
+  width:100%; min-width:0; text-align:left;
+}
+.board-app :is(.annual-add,.onboarding__input-wrap) .goal-inputs { flex:1 0 100%; }
+.board-app .goal-inputs small { margin:0; font-size:13px; color:var(--text-muted); }
+.board-app .goal-inputs small[role=alert] { color:#ae352b; }
+.board-app .goal-row { display:flex; align-items:center; gap:8px; }
+.board-app .goal-row input, .board-app .goal-inputs button {
+  min-width:0; min-height:46px; box-sizing:border-box; margin:0;
+  border:1px solid var(--border); border-radius:12px;
+  font:inherit; font-size:16px; padding:12px; background:white; color:var(--text);
+}
+.board-app .goal-row input { flex:1; }
+.board-app .goal-row input:focus { outline:2px solid var(--accent); outline-offset:1px; }
+.board-app .goal-row input[aria-invalid=true] { border-color:#ae352b; }
+.board-app .goal-inputs button { color:var(--accent); cursor:pointer; font-weight:600; }
+.board-app .goal-row button { flex:0 0 46px; padding:0; font-size:20px; }
+.board-app .goal-inputs > button { background:var(--accent-bg); font-size:14px; }
+.board-app .annual-add > button, .board-app .onboarding__add-btn { flex:1; }

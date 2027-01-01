@@ -1,0 +1,52 @@
+import { useRef, type Ref } from 'react'
+import { flushSync } from 'react-dom'
+
+export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFocus = false }: {
+  rows: string[]
+  change: (rows: string[]) => void
+  limit?: number
+  firstRef?: Ref<HTMLInputElement>
+  autoFocus?: boolean
+}) {
+  const group = useRef<HTMLDivElement>(null)
+  function focus(next: string[], index: number) {
+    // Keep keyboard focus in the same user gesture on mobile.
+    flushSync(() => change(next))
+    group.current?.querySelectorAll('input')[index]?.focus()
+  }
+
+  return <div className="goal-inputs" ref={group}>
+    <small>改行で次の目標へ。複数行の貼り付けもできます。</small>
+    {rows.map((title,i) => <div key={i} className="goal-row">
+      <input ref={!i ? firstRef : undefined} autoFocus={!i && autoFocus}
+        enterKeyHint="next" aria-label={'目標 ' + (i+1)} value={title}
+        aria-invalid={title.trim().length > limit}
+        placeholder={i === 0 ? '例）屋久島で星空を見る' : 'やりたいことを入力'}
+        onChange={e => change(rows.map((t,j) => i === j ? e.target.value : t))}
+        onKeyDown={e => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return
+          e.preventDefault()
+          const last = i === rows.length-1
+          if (e.repeat || (last && !title.trim())) return
+          focus(last ? [...rows,''] : rows, i+1)
+        }}
+        onPaste={e => {
+          const text = e.clipboardData.getData('text/plain')
+          if (!/[\r\n]/.test(text)) return
+          e.preventDefault()
+          const lines = text.split(/\r\n?|\n/).map(t => t.trim()).filter(Boolean)
+          if (!lines.length) return
+          const input = e.currentTarget
+          lines[0] = title.slice(0,input.selectionStart ?? 0) + lines[0]
+          lines[lines.length-1] += title.slice(input.selectionEnd ?? title.length)
+          const next = [...rows]
+          next.splice(i,1,...lines)
+          focus(next,i+lines.length-1)
+        }}/>
+      {rows.length > 1 && <button type="button" aria-label={'目標 ' + (i+1) + ' を削除'}
+        onClick={() => focus(rows.filter((_,j) => j !== i), Math.min(i, rows.length-2))}>×</button>}
+    </div>)}
+    {rows.some(t => t.trim().length > limit) && <small role="alert">目標は1件{limit}文字以内で入力してください。</small>}
+    <button type="button" onClick={() => focus([...rows,''], rows.length)}>＋ 目標を追加</button>
+  </div>
+}

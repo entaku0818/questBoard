@@ -3,7 +3,7 @@
 import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
 import ThemePicker from './ThemePicker'
-import { flushSync } from 'react-dom'
+import GoalInputs from './GoalInputs'
 import { useState } from 'react'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase'
@@ -26,14 +26,8 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
     setDraft(next)
   }
 
-  function focusGoal(form: HTMLFormElement, index: number, titles: string[]) {
-    // Keep focus within the user gesture so the mobile keyboard stays open.
-    flushSync(() => change({ ...draft, titles }))
-    form.querySelectorAll<HTMLInputElement>('input[data-goal]')[index]?.focus()
-  }
-
   function review(sharedStepDone = false) {
-    if (!goals.length) return
+    if (!goals.length || goals.some(t => t.length > 150)) return
     const next = { ...draft, titles: goals, review: true, sharedStepDone }
     try {
       if (!onDismiss) localStorage.setItem(draftKey, JSON.stringify(next))
@@ -89,43 +83,12 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       <button disabled={busy} onClick={() => review(false)}>シェア画面に戻る</button>
     </> : <>
       <h2>{draft.year}年の目標を決めよう</h2>
-      <p>まずはひとつ。予定の月はあとから決められます。<br/>改行で次の目標へ。複数行の貼り付けもできます。</p>
+      <p>まずはひとつ。予定の月はあとから決められます。</p>
       <form onSubmit={event => { event.preventDefault(); review() }}>
-        {draft.titles.map((title,i) => <div key={i}>
-          <input data-goal="" enterKeyHint="next"
-            onKeyDown={e => {
-              if (e.key !== 'Enter' || e.nativeEvent.isComposing || e.keyCode === 229) return
-              e.preventDefault()
-              if (e.repeat) return
-              const last = i === draft.titles.length - 1
-              if (last && !title.trim()) return
-              focusGoal(e.currentTarget.form!, i+1, last ? [...draft.titles, ''] : draft.titles)
-            }}
-            onPaste={e => {
-              const rows = e.clipboardData.getData('text/plain').split(/\r\n?|\n/).map(t => t.trim()).filter(Boolean)
-              if (rows.length < 2) return
-              e.preventDefault()
-              const input = e.currentTarget
-              rows[0] = title.slice(0, input.selectionStart ?? 0) + rows[0]
-              rows[rows.length-1] += title.slice(input.selectionEnd ?? title.length)
-              if (rows.some(t => t.length > 150)) {
-                setError('1件150文字以内にして、もう一度貼り付けてください。')
-                return
-              }
-              const titles = [...draft.titles]
-              titles.splice(i, 1, ...rows)
-              focusGoal(input.form!, i + rows.length - 1, titles)
-            }}
-            aria-label={'目標 ' + (i+1)} maxLength={150} value={title}
-            placeholder={i === 0 ? '例）屋久島で星空を見る' : 'やりたいことを入力'}
-            onChange={event => change({ ...draft, titles: draft.titles.map((t,j) => i === j ? event.target.value : t) })}/>
-          {draft.titles.length > 1 && <button type="button" aria-label={'目標 ' + (i+1) + ' を削除'}
-            onClick={() => change({ ...draft, titles:draft.titles.filter((_,j) => i !== j) })}>×</button>}
-        </div>)}
-        <button type="button" onClick={e => focusGoal(e.currentTarget.form!, draft.titles.length, [...draft.titles, ''])}>＋ 目標を追加</button>
+        <GoalInputs rows={draft.titles} change={titles => change({ ...draft, titles })}/>
         <strong>テーマカラー</strong>
         <ThemePicker />
-        <button className="primary" disabled={!goals.length}>次へ</button>
+        <button className="primary" disabled={!goals.length || goals.some(t => t.length > 150)}>次へ</button>
       </form>
     </>}
     {error && <p role="alert">{error}</p>}

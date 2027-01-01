@@ -1,3 +1,4 @@
+import GoalInputs from './GoalInputs'
 import ReorderList from './ReorderList'
 import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
@@ -42,8 +43,8 @@ export default function AnnualBoard({ cloud, login, life }: {
     }
   })
   const data = cloud ?? local
-  const [entry, setEntry] = useState('')
-  const titles = entry.split('\n').map(line => line.trim()).filter(Boolean)
+  const [entry, setEntry] = useState([''])
+  const titles = entry.map(line => line.trim()).filter(Boolean)
   const tooLong = titles.some(title => title.length > 150)
   const [plannedMonth, setPlannedMonth] = useState(0)
   const [filter, setFilter] = useState(-1)
@@ -205,25 +206,17 @@ export default function AnnualBoard({ cloud, login, life }: {
         const additions = titles.map(title => ({ title, month, year, id: crypto.randomUUID() }))
         if (save([...data.goals, ...additions])) {
           if (!goals.length) setSharing(titles)
-          setEntry('')
-          if (goals.length) e.currentTarget.querySelector('textarea')?.focus()
+          setEntry([''])
+          if (goals.length) e.currentTarget.querySelector('input')?.focus()
           if (filter !== month) setFilter(-1)
         }
       }}>
-        <textarea name="title" enterKeyHint="done" aria-label="やりたいこと" required
-          placeholder="やりたいことを入力（複数行OK）" value={entry}
-          rows={Math.min(6,entry.split('\n').length)} onChange={e => setEntry(e.target.value)}
-          onKeyDown={e => {
-            if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return
-            e.preventDefault()
-            e.currentTarget.form?.requestSubmit()
-          }}/>
+        <GoalInputs rows={entry} change={setEntry}/>
         <select name="month" aria-label="予定月" value={plannedMonth} onChange={e => setPlannedMonth(Number(e.target.value))}>
           {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
         </select>
-        <button className="primary" disabled={tooLong}>{titles.length > 1 ? titles.length+'件追加' : '追加'}</button>
+        <button className="primary" disabled={!titles.length || tooLong}>{titles.length > 1 ? titles.length+'件追加' : '追加'}</button>
       </form>
-      {tooLong && <p role="alert">1行150文字以内で入力してください。</p>}
       <div className="months">{['すべて', ...months].map((m,i) =>
         <button key={m} aria-pressed={filter === i-1} onClick={() => { setFilter(i-1); setPlannedMonth(Math.max(i-1,0)) }}>{m}</button>)}</div>
     </>}
