@@ -4,7 +4,7 @@ import { getFirestore, Firestore } from 'firebase-admin/firestore'
 let _app: App | undefined
 let _db: Firestore | undefined
 
-function getAdminApp(): App {
+export function getAdminApp(): App {
   if (!_app) {
     _app =
       getApps().length === 0
