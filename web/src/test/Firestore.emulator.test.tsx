@@ -18,7 +18,13 @@ vi.mock('firebase/firestore', async importOriginal => {
     return sdk.runTransaction(...args)
   }}
 })
-vi.mock('../lib/firebase-admin', () => ({getAdminDb:()=>connections.admin}))
+vi.mock('../lib/firebase-admin', () => ({getAdminApp:vi.fn(),getAdminDb:()=>connections.admin}))
+vi.mock('firebase-admin/auth', () => ({getAuth:()=>({
+  verifyIdToken:async (token:string, check:boolean) => {
+    if (!check || token !== 'verified-test-token') throw new Error('Rejected')
+    return {uid:connections.uid,admin:true}
+  },
+})}))
 
 const host = process.env.FIRESTORE_EMULATOR_HOST
 test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公開リンクの範囲を確認する',async () => {
@@ -32,6 +38,7 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     return db
   })
   const admin = adminApp({projectId},uid)
+  connections.uid = uid
   connections.db = clients[0]
   connections.admin = adminFirestore(admin)
   const {default: SyncedAnnualBoard} = await import('../components/SyncedAnnualBoard')
@@ -51,6 +58,21 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     await expect(updateDoc(doc(clients[2],goalPath),{title:'変更'})).rejects.toMatchObject({code:'permission-denied'})
     expect((await getDoc(doc(clients[1],goalPath))).data()).toMatchObject(goal)
     expect((await getDoc(doc(clients[1],key))).data()?.bucketList[0].notes).toBe('非公開')
+    const {recordUsage,getStats} = await import('../../app/admin/stats')
+    const statsRef = doc(clients[0],'appStats/summary')
+    await expect(setDoc(statsRef,{dauTotal:500})).rejects.toMatchObject({code:'permission-denied'})
+    const verified = 'verified-test-token'
+    const baseline = await getStats(verified)
+    expect(baseline).not.toBeNull()
+    expect(await recordUsage('invalid','visit')).toBe(false)
+    const visits = await Promise.all([recordUsage(verified,'visit'),recordUsage(verified,'visit')])
+    expect(visits).toEqual([true,true])
+    expect(await recordUsage(verified,'share')).toBe(true)
+    const stats = await getStats(verified)
+    expect(stats?.dauTotal).toBe((baseline?.dauTotal ?? 0) + 1)
+    expect(stats?.shareTotal).toBe((baseline?.shareTotal ?? 0) + 1)
+    expect(stats?.dauDays.at(-1)?.count).toBe((baseline?.dauDays.at(-1)?.count ?? 0) + 1)
+    await expect(getDoc(statsRef)).rejects.toMatchObject({code:'permission-denied'})
     const guestKey = 'questboard-annual-v1'
     const guestGoal = {id:'guest',year,month:1,title:'端末の旅行',photo:'guest-photo',note:'guest-note'}
     localStorage.setItem(guestKey,JSON.stringify([guestGoal]))

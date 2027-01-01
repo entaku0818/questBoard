@@ -1,8 +1,8 @@
 'use client'
 import ReviewImage from './ReviewImage'
 import { trackEvent } from '../lib/gtag'
-import { auth, db } from '../lib/firebase'
-import { doc, setDoc, increment } from 'firebase/firestore'
+import { auth } from '../lib/firebase'
+import { recordUsage } from '../../app/admin/stats'
 
 const STATS_KEY = 'questboard-stats'
 
@@ -16,7 +16,7 @@ function recordShare() {
   // Firestore（ログイン時）
   const user = auth.currentUser
   if (user) {
-    void setDoc(doc(db, 'appStats', 'summary'), { shareTotal: increment(1) }, { merge: true })
+    void user.getIdToken().then(token => recordUsage(token, 'share'))
       .catch(() => { /* A denied analytics write must not interrupt sharing. */ })
   }
 }

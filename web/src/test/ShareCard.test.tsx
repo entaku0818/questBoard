@@ -2,9 +2,9 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { test, expect, vi, afterEach } from 'vitest'
 import ShareCard from '../components/ShareCard'
 
-vi.mock('../lib/firebase', () => ({ auth:{currentUser:{uid:'owner'}}, db:{} }))
-vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(), increment: vi.fn(), setDoc: vi.fn().mockRejectedValue(new Error('denied')),
+vi.mock('../lib/firebase', () => ({ auth:{currentUser:{uid:'owner',getIdToken:async ()=>'token'}}, db:{} }))
+vi.mock('../../app/admin/stats', () => ({
+  recordUsage: vi.fn().mockRejectedValue(new Error('denied')),
 }))
 
 const items = [

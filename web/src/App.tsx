@@ -8,9 +8,9 @@ import GoalOverview from './components/GoalOverview'
 import type { LifeView } from './components/AnnualBoard'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
-import { auth, db } from './lib/firebase'
+import { auth } from './lib/firebase'
 import { onAuthStateChanged } from 'firebase/auth'
-import { doc, runTransaction, increment } from 'firebase/firestore'
+import { recordUsage } from '../app/admin/stats'
 
 const AnnualBoard = dynamic(() => import('./components/AnnualBoard'), {
   ssr: false,
@@ -117,14 +117,8 @@ export default function App() {
 
     const unsub = onAuthStateChanged(auth, async (user) => {
       if (!user) return
-      const ref = doc(db, 'appStats', 'daily', today, user.uid)
       try {
-        await runTransaction(db, async transaction => {
-          const snap = await transaction.get(ref)
-          if (snap.exists()) return
-          transaction.set(ref, { uid: user.uid, visitedAt: Date.now() })
-          transaction.set(doc(db, 'appStats', 'summary'), { dauTotal: increment(1) }, { merge: true })
-        })
+        await recordUsage(await user.getIdToken(), 'visit')
       } catch {
         // Analytics may be unavailable offline or denied by rules. Goal sync is independent.
         console.warn('利用統計を記録できませんでした。')

@@ -2,6 +2,45 @@
 
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin'
 import { getAuth } from 'firebase-admin/auth'
+import { FieldValue } from 'firebase-admin/firestore'
+import { metric } from '@vercel/functions'
+
+function japanDay(offset = 0) {
+  return new Date(Date.now() + 9 * 3600000 - offset * 86400000).toISOString().slice(0,10)
+}
+
+export async function recordUsage(token: string, event: 'visit' | 'share') {
+  if (!token || typeof token !== 'string' || (event !== 'visit' && event !== 'share')) return false
+  const start = performance.now()
+  let outcome = 'denied'
+  try {
+    const { uid } = await getAuth(getAdminApp()).verifyIdToken(token, true)
+    if (!uid || uid.includes('/')) return false
+    outcome = 'error'
+    const db = getAdminDb()
+    const stats = db.collection('appStats')
+    const summary = stats.doc('summary')
+    if (event === 'visit') {
+      const daily = stats.doc('daily').collection(japanDay()).doc(uid)
+      const recorded = await db.runTransaction(async tx => {
+        if ((await tx.get(daily)).exists) return false
+        tx.create(daily, {uid, visitedAt: Date.now()})
+        tx.set(summary, {dauTotal: FieldValue.increment(1)}, {merge:true})
+        return true
+      })
+      outcome = recorded ? 'recorded' : 'duplicate'
+    } else {
+      await summary.set({shareTotal: FieldValue.increment(1)}, {merge:true})
+      outcome = 'recorded'
+    }
+    return true
+  } catch {
+    return false
+  } finally {
+    metric('questboard.usage', 1, {event,outcome})
+    metric('questboard.usage.duration_ms', performance.now() - start, {event})
+  }
+}
 
 export async function getStats(token:string) {
   if (!token || typeof token !== 'string') return null
@@ -18,12 +57,9 @@ export async function getStats(token:string) {
     const summary = summarySnap.exists ? summarySnap.data() ?? {} : {}
 
     // 直近7日のDAU
-    const today = new Date()
     const dauDays: { date: string; count: number }[] = []
     for (let i = 6; i >= 0; i--) {
-      const d = new Date(today)
-      d.setDate(today.getDate() - i)
-      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const date = japanDay(i)
       const snap = await db.collection('appStats').doc('daily').collection(date).count().get()
       dauDays.push({ date, count: snap.data().count })
     }
@@ -33,8 +69,8 @@ export async function getStats(token:string) {
     const totalUsers = usersSnap.data().count
 
     return {
-      dauTotal: summary.dauTotal ?? 0,
-      shareTotal: summary.shareTotal ?? 0,
+      dauTotal: summary.dauTotal ?? null,
+      shareTotal: summary.shareTotal ?? null,
       totalUsers,
       dauDays,
     }

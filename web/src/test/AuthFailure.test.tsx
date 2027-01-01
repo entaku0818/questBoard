@@ -8,11 +8,11 @@ vi.mock('../lib/firebase', () => ({auth:{},db:{}}))
 vi.mock('firebase/auth', () => ({
   signOut:logout,
   onAuthStateChanged: (_, callback) => {
-    callback({uid:'test',displayName:'ログイン中'})
+    callback({uid:'test',displayName:'ログイン中',getIdToken:async ()=>'token'})
     return () => {}
   },
 }))
-vi.mock('firebase/firestore', () => ({doc:vi.fn(),runTransaction:transaction,increment:()=>1}))
+vi.mock('../../app/admin/stats', () => ({recordUsage:transaction}))
 vi.mock('next/dynamic', () => ({default:()=>()=> <div>ボード</div>}))
 afterEach(()=>{ vi.restoreAllMocks(); localStorage.clear() })
 

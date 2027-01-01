@@ -38,20 +38,21 @@ export default function AdminDashboard() {
         </div>
         <div className="admin-card">
           <span className="admin-card__label">累計DAU記録</span>
-          <span className="admin-card__value">{stats.dauTotal.toLocaleString()}</span>
+          <span className="admin-card__value">{stats.dauTotal?.toLocaleString() ?? '未取得'}</span>
         </div>
         <div className="admin-card">
-          <span className="admin-card__label">累計シェア数</span>
-          <span className="admin-card__value">{stats.shareTotal.toLocaleString()}</span>
+          <span className="admin-card__label">累計テキスト共有操作</span>
+          <span className="admin-card__value">{stats.shareTotal?.toLocaleString() ?? '未取得'}</span>
         </div>
       </div>
 
       <section className="admin-section">
-        <h2 className="admin-section__title">直近7日のDAU</h2>
+        <h2 className="admin-section__title">直近7日のログイン利用者（日本時間）</h2>
+        <p>「—」は記録なし。計測できなかった日も含みます。</p>
         <div className="admin-dau-chart">
           {stats.dauDays.map(({ date, count }) => (
             <div key={date} className="admin-dau-col">
-              <span className="admin-dau-count">{count > 0 ? count : ''}</span>
+              <span className="admin-dau-count">{count > 0 ? count : '—'}</span>
               <div className="admin-dau-bar-wrap">
                 <div
                   className="admin-dau-bar"
