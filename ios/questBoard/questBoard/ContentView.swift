@@ -1,6 +1,33 @@
 import SwiftUI
 
+struct GoalDraft: Codable, Equatable {
+    var item: BucketItem
+    var actionText: String
+    var originalStatus: String
+}
+
 struct LifeStore {
+    func draftURL(for id: String?) -> URL {
+        let key = id.map { Data($0.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_") } ?? "new"
+        return file.appendingPathExtension("draft-" + key)
+    }
+
+    func draft(for id: String?) throws -> GoalDraft? {
+        let url = draftURL(for: id)
+        guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+        return try JSONDecoder().decode(GoalDraft.self, from: Data(contentsOf: url))
+    }
+
+    func writeDraft(_ draft: GoalDraft?, for id: String?) throws {
+        let url = draftURL(for: id)
+        guard let draft else {
+            if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            return
+        }
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(draft).write(to: url, options: .atomic)
+    }
+
     let file: URL
 
     static var device: LifeStore {
@@ -97,13 +124,15 @@ struct ContentView: View {
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
             }
             .sheet(item: $editing) { item in
-                GoalEditor(item: item, save: commit)
+                GoalEditor(original: item, draftID: items.contains { $0.id == item.id } ? item.id : nil, save: commit)
             }
             .confirmationDialog("この目標を削除しますか？", isPresented: Binding(
                 get: { deleting != nil }, set: { if !$0 { deleting = nil } }
             ), presenting: deleting) { item in
                 Button("削除", role: .destructive) {
-                    if !persist(items.filter { $0.id != item.id }) { error = true }
+                    if persist(items.filter { $0.id != item.id }) {
+                        do { try store.writeDraft(nil, for: item.id) } catch { self.error = true }
+                    } else { error = true }
                 }
             }
             .alert("端末のデータを読み書きできませんでした", isPresented: $error) {
@@ -145,7 +174,48 @@ struct ContentView: View {
 
 private struct GoalEditor: View {
     @Environment(\.dismiss) private var dismiss
-    @State var item: BucketItem
+    let original: BucketItem
+    let draftID: String?
+    @State private var item: BucketItem
+    @State private var finished = false
+    @State private var restored = false
+    @State private var confirmDiscard = false
+    private let store = LifeStore.device
+
+    init(original: BucketItem, draftID: String?, save: @escaping (BucketItem) -> Bool) {
+        self.original = original
+        self.draftID = draftID
+        self.save = save
+        _item = State(initialValue: original)
+    }
+
+    private var draft: GoalDraft {
+        GoalDraft(item: item, actionText: actionText, originalStatus: original.status)
+    }
+
+    private func restore() {
+        do {
+            if var saved = try store.draft(for: draftID) {
+                if draftID == nil { saved.item.id = original.id }
+                if saved.originalStatus != original.status {
+                    saved.item.status = original.status
+                    saved.item.beforeCheck = original.beforeCheck
+                }
+                item = saved.item
+                actionText = saved.actionText
+            }
+            restored = true
+        } catch { failed = true }
+        focused = item.title.isEmpty
+    }
+
+    private func finish() {
+        do {
+            try store.writeDraft(nil, for: draftID)
+            finished = true
+            dismiss()
+        } catch { failed = true }
+    }
     let save: (BucketItem) -> Bool
     @State private var failed = false
     @State private var actionText = ""
@@ -175,7 +245,7 @@ private struct GoalEditor: View {
                             set: { item.deadline = Self.day.string(from: $0) }
                         ), displayedComponents: .date)
                     }
-                    TextField("メモ", text: $item.notes, axis: .vertical).lineLimit(2...6)
+                    TextField("メモ", text: $item.notes, axis: .vertical).lineLimit(2...6).accessibilityIdentifier("goalNotes")
                 }
                 Section("次のアクション") {
                     ForEach(item.actions ?? []) { action in
@@ -192,20 +262,37 @@ private struct GoalEditor: View {
                         }.disabled(actionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
+                Section {
+                    Text("入力途中の内容はこの端末に自動保存されます。").font(.caption)
+                    Button("下書きを破棄", role: .destructive) { confirmDiscard = true }
+                }
                 if failed { Text("保存できませんでした。空き容量をご確認ください。").foregroundStyle(.red) }
             }
             .formStyle(.grouped)
             .navigationTitle("目標の編集")
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("保存") {
-                        item.title = title
-                        if save(item) { dismiss() } else { failed = true }
+                        var result = item
+                        result.title = title
+                        let pending = actionText.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !pending.isEmpty { result.actions = (item.actions ?? []) + [BucketAction(text: pending)] }
+                        if save(result) { finish() } else { failed = true }
                     }.disabled(title.isEmpty || title.utf16.count > 100).accessibilityIdentifier("saveGoal")
                 }
             }
-            .onAppear { focused = item.title.isEmpty }
+            .onAppear { if !restored { restore() } }
+            .onChange(of: draft) { _, value in
+                guard restored, !finished else { return }
+                do {
+                    try store.writeDraft(value.item == original && value.actionText.isEmpty ? nil : value, for: draftID)
+                    failed = false
+                } catch { failed = true }
+            }
+            .confirmationDialog("下書きを破棄しますか？", isPresented: $confirmDiscard) {
+                Button("破棄", role: .destructive) { finish() }
+            }
         }
         #if os(macOS)
         .frame(width: 460, height: 560)

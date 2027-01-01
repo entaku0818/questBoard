@@ -31,7 +31,7 @@ Web は公開済み。新規ユーザーへの告知拡大は、下記 P0 の実
 | P0 | 初期状態は macOS のみで日時を追加するサンプル。20eaa36 で iPhone・iPad 向けビルドと端末内の人生リストに変更 | 署名なしReleaseビルドとシミュレータテスト成功。実機の署名済みArchiveは未確認 |
 | P0 | Firebase SDK・アプリ設定・Apple/Google認証・クラウド同期未実装 | ログイン前後のデータ移行、別アカウント分離、アカウント削除、オフライン再開、Web版との相互運用を確認する |
 | P0 | アプリアイコンは空のMac用スロット。配信情報とプライバシー関連の設定は未検証 | アイコンを設定し、署名、プライバシー申告、サポート・ポリシーURL、配布ビルドの検証を完了する |
-| P1 | 目標のCRUD・検索・期限・メモ・サブアクション・端末内保存を実装。入力中の下書き・複数行登録・並べ替え・初回ガイドは未実装 | 機内モード、強制終了、再起動、文字拡大、VoiceOver、横向き、iPadで確認する |
+| P1 | 目標のCRUD・検索・期限・メモ・サブアクション・端末内保存を実装。端末内の下書きは新規と各目標を分けて自動保存。複数行登録・並べ替え・初回ガイドは未実装 | 機内モード、強制終了、再起動、文字拡大、VoiceOver、横向き、iPadで確認する |
 | P1 | Webの年間ボード・一覧・連携・画像共有は未移植 | docs/NATIVE-APP-PLAN.md の初版範囲とWebの機能差を区別して配信説明に反映する |
 | P1 | 設計書のガチャ・達成シェア・StoreKit買い切りは未実装 | 採用時は画像生成・共有、購入・復元とキャンセルを検証する |
 | P2 | GitHub Actions はWebのみ | iOS向けテストの継続実行環境を整備する |
@@ -41,7 +41,7 @@ Web は公開済み。新規ユーザーへの告知拡大は、下記 P0 の実
 - Web dfd1285 で本番ビルド成功。lint はエラー0件、警告21件（同時編集対応後は19件）。[GitHub Actions](https://github.com/entaku0818/questBoard/actions/runs/53107424396)。
 - Firestoreエミュレータ v1.19.8 にルートの firestore.rules を読み込ませ、web で `FIRESTORE_EMULATOR_HOST=127.0.0.1:18732 npm test` を実行。一覧の競合テスト追加後に75件成功。通常のCIではエミュレータ用の1件をスキップ。
 - エミュレータでは同じUIDの別クライアントで年間目標の達成・取り消しを確認。別UIDの読み取り拒否、共有項目の限定と共有停止も確認。書き込み拒否時の下書き維持はモックで検証。運用データの変更や本番アカウントの切り替えは実施していない。
-- Xcode 27.1、iPhone 18 Pro Simulator。QuestBoardTests.roundTrip は空データ・書き戻し・破損データの読み込み拒否を確認。QuestBoardUITests.testAddCompleteAndReopen は専用テスト領域で追加、達成、再起動、達成取り消しを確認。両方成功。iOS・macOS の Release は CODE_SIGNING_ALLOWED=NO でビルド成功。
+- Xcode 27.1、iPhone 18 Pro Simulator。QuestBoardTests.roundTrip は空データ・書き戻し・破損データの読み込み拒否を確認。QuestBoardUITests.testAddCompleteAndReopen は専用テスト領域で追加、達成、再起動、達成取り消しを確認。加えて testDraftSurvivesRelaunchAndClearsOnSave で入力中に終了し、再起動して新規画面でタイトル・メモを復元、登録後に消去されることを確認。3件成功。iOS・macOS の Release は CODE_SIGNING_ALLOWED=NO でビルド成功。
 
 ## モバイルWebの画面記録
 

@@ -1,6 +1,34 @@
 import XCTest
 
 final class QuestBoardUITests: XCTestCase {
+    @MainActor func testDraftSurvivesRelaunchAndClearsOnSave() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
+        app.launch()
+        let title = "Draft" + String(UUID().uuidString.prefix(6))
+        let field = app.descendants(matching: .any)["goalTitle"].firstMatch
+        let notes = app.descendants(matching: .any)["goalNotes"].firstMatch
+        app.buttons["addGoal"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
+        field.typeText(title)
+        notes.tap()
+        notes.typeText("Weekend")
+        app.terminate()
+        app.launch()
+        app.buttons["addGoal"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, title)
+        XCTAssertEqual(notes.value as? String, "Weekend")
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.buttons[title + "を達成"].waitForExistence(timeout: 5))
+        app.buttons["addGoal"].tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertNotEqual(field.value as? String, title)
+        XCTAssertNotEqual(notes.value as? String, "Weekend")
+    }
+
     @MainActor func testAddCompleteAndReopen() throws {
         continueAfterFailure = false
         let app = XCUIApplication()
