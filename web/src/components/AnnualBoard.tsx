@@ -17,6 +17,13 @@ export type Goal = {
 }
 
 const key = 'questboard-annual-v1'
+function guestImportInProgress() {
+  try {
+    return ['questboard-bucket-list',key].some(source =>
+      localStorage.getItem(source+'-owner') && localStorage.getItem(source) !== null)
+  } catch { return false }
+}
+
 const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 
 type LifeEntry = { id: string; status: string; beforeAnnual?: string }
@@ -35,12 +42,24 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   life?: LifeView
   cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean, onSaved?: () => void) => boolean; status: string }
 }) {
+  const [importing, setImporting] = useState(() => !cloud && guestImportInProgress())
+  const signedIn = !!cloud
+  useLayoutEffect(() => {
+    if (signedIn) return
+    function lockGuest(event: StorageEvent) {
+      // Keep stale in-memory records hidden after another tab removes the source.
+      const ownerChanged = event.key === key+'-owner' || event.key === 'questboard-bucket-list-owner'
+      if (ownerChanged || guestImportInProgress()) setImporting(true)
+    }
+    window.addEventListener('storage', lockGuest)
+    return () => window.removeEventListener('storage', lockGuest)
+  }, [signedIn])
   const now = new Date()
   const current = now.getFullYear()
   const [year, setYear] = useState(current)
   const [local, setData] = useState<{ goals: Goal[], raw: string | null }>(() => {
     try {
-      const raw = cloud || typeof window === 'undefined' ? null : localStorage.getItem(key)
+      const raw = cloud || importing || typeof window === 'undefined' ? null : localStorage.getItem(key)
       return { goals: JSON.parse(raw ?? '[]'), raw }
     } catch {
       return { goals: [], raw: null }
@@ -168,7 +187,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         if (!accepted) setWaiting(false)
         return accepted
       }
-      if (localStorage.getItem(key) !== local.raw) {
+      if (guestImportInProgress() || localStorage.getItem(key) !== local.raw) {
         setMessage('保存データを確認できません。ページを再読み込みしてください。')
         return false
       }
@@ -273,6 +292,11 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       </form>
     </dialog>
 
+  if (!cloud && importing) return <main className="annual">
+    <p role="status">取り込み途中の目標があります。取り込みを始めたアカウントでログインしてください。</p>
+    {login}
+    <button onClick={() => window.location.reload()}>取り込み完了後に再読み込み</button>
+  </main>
   if (life) {
     const planned = new Set(data.goals.flatMap(g => g.year === current && g.bucketId ? [g.bucketId] : []))
     return <>
@@ -315,7 +339,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     </nav>
     {sharing && <GoalShare year={year} titles={sharing} onClose={() => { setSharing(undefined); setShowLogin(true) }} />}
     {login && showLogin && !sharing && <section className="annual-summary">
-      <p>ログインすると、このブラウザの目標や写真を他の端末と同期できます。</p>
+      <p>Googleでログイン後、取り込むと目標や写真を他の端末でも確認できます。</p>
       {login}
       <button onClick={() => setShowLogin(false)}>あとで</button>
     </section>}
@@ -389,7 +413,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
           setMessage((year+1) + '年に引き継ぎました。')
         }
       }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
-      <p>{cloud?.status ?? 'このブラウザに保存中。ログインすると目標・感想・写真を同期します。'}</p>
+      <p>{cloud?.status ?? 'このブラウザに保存中。ログイン後に取り込むと、目標・感想・写真をGoogleアカウントに紐づけて同期します。'}</p>
     </footer>
     {editor}
   </main>

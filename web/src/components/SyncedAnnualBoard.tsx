@@ -11,8 +11,8 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
   const [goals, setGoals] = useState<Goal[] | null>(null)
   const [status, setStatus] = useState('同期中…')
   const [error, setError] = useState('')
-  const [importCount,setImportCount] = useState(0)
-  const [choice,setChoice] = useState<'import'|'skip'>()
+  const [pending,setPending] = useState<{annual:number; life:number; raw:string|null; lifeRaw:string|null}>()
+  const [choice,setChoice] = useState<'skip'|{raw:string|null; lifeRaw:string|null; uid:string}>()
   const [attempt, retry] = useState(0)
 
   useEffect(() => {
@@ -28,12 +28,47 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
       const lifeRaw = localStorage.getItem(lifeKey)
       const lifeOwner = localStorage.getItem(lifeKey+'-owner')
       const localItems: {id:string}[] = lifeRaw && (!lifeOwner || lifeOwner === uid) ? JSON.parse(lifeRaw) : []
-      // Old versions also cached signed-in lists here. Never assume the current account owns them.
-      if (localItems.length && !choice && !lifeOwner) {
-        setImportCount(localItems.length)
+      const local: Goal[] = raw && (!owner || owner === uid) ? JSON.parse(raw) : []
+      if (!Array.isArray(local) || !Array.isArray(localItems)) throw new Error('Invalid local data')
+
+      async function importAnnual(source: string, original: string, records: Goal[]) {
+        if (!Array.isArray(records)) throw new Error('Invalid annual data')
+        for (let i = 0; i < records.length; i += 10) {
+          if (cancelled) return
+          const group = records.slice(i,i+10)
+          await runTransaction(db, async tx => {
+            const refs = group.map(g => doc(ref, identity(g)))
+            const snaps = await Promise.all(refs.map(r => tx.get(r)))
+            snaps.forEach((snap,j) => {
+              if (!snap.exists()) tx.set(refs[j], group[j])
+            })
+          })
+        }
+        if (cancelled) return
+        if (localStorage.getItem(source) !== original) throw new Error('Local goals changed')
+        localStorage.removeItem(source)
+        localStorage.removeItem(source + '-owner')
+      }
+
+      // New goals explicitly saved during sign-in belong only to this account.
+      const queue = 'questboard-annual-pending:' + JSON.stringify(uid)
+      const queued = localStorage.getItem(queue)
+      if (queued) await importAnnual(queue, queued, JSON.parse(queued))
+      if (cancelled) return
+
+      // A guest board may contain another person's photos and notes.
+      const annual = owner ? 0 : local.length
+      const life = lifeOwner ? 0 : localItems.length
+      if ((annual || life) && choice !== 'skip' &&
+          (!choice || choice.uid !== uid || choice.raw !== raw || choice.lifeRaw !== lifeRaw)) {
+        setPending({annual,life,raw,lifeRaw})
+        if (choice) setChoice(undefined)
         return
       }
-      if (localItems.length && choice !== 'skip') {
+      if (localItems.length && (lifeOwner === uid || choice && choice !== 'skip' && choice.uid === uid)) {
+        if (localStorage.getItem(lifeKey) !== lifeRaw || localStorage.getItem(lifeKey+'-owner') !== lifeOwner) {
+          throw new Error('Local list changed')
+        }
         localStorage.setItem(lifeKey+'-owner',uid)
         const userRef = doc(db,'users',uid)
         await runTransaction(db, async tx => {
@@ -48,26 +83,15 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
         localStorage.removeItem(lifeKey)
         localStorage.removeItem(lifeKey+'-owner')
       }
-      if (raw && (!owner || owner === uid) && choice !== 'skip') {
-        const local: Goal[] = JSON.parse(raw)
-        localStorage.setItem(key + '-owner', uid)
-        for (let i = 0; i < local.length; i += 10) {
-          if (cancelled) return
-          const group = local.slice(i,i+10)
-          await runTransaction(db, async tx => {
-            const refs = group.map(g => doc(ref, identity(g)))
-            const snaps = await Promise.all(refs.map(r => tx.get(r)))
-            snaps.forEach((snap,j) => {
-              if (!snap.exists()) tx.set(refs[j], group[j])
-            })
-          })
+      if (raw && local.length && (owner === uid || choice && choice !== 'skip' && choice.uid === uid)) {
+        if (localStorage.getItem(key) !== raw || localStorage.getItem(key+'-owner') !== owner) {
+          throw new Error('Local goals changed')
         }
-        if (cancelled) return
-        if (localStorage.getItem(key) !== raw) throw new Error('Local goals changed')
-        localStorage.removeItem(key)
-        localStorage.removeItem(key + '-owner')
+        localStorage.setItem(key + '-owner', uid)
+        await importAnnual(key, raw, local)
       }
       if (cancelled) return
+      setPending(undefined)
       unsubscribe = onSnapshot(ref, { includeMetadataChanges:true }, snapshot => {
         setGoals(snapshot.docs.map(d => d.data() as Goal))
         setStatus(snapshot.metadata.hasPendingWrites ? '保存中…' :
@@ -115,11 +139,12 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
 
   if (error) return <main className="annual"><p role="alert">{error}</p>
     <button onClick={() => { setError(''); setGoals(null); retry(n => n+1) }}>再接続</button></main>
-  if (importCount && !choice) return <main className="annual">
+  if (pending && !choice) return <main className="annual">
     <h2>このブラウザの目標を取り込みますか？</h2>
-    <p>人生リスト{importCount}件と端末の年間目標をログイン中のアカウントに追加します。同じIDの目標はクラウドの内容を優先します。</p>
+    <p>年間ボード{pending.annual}件・人生リスト{pending.life}件をログイン中のアカウントに追加します。同じIDの目標はクラウドの内容を優先します。</p>
+    {pending.annual > 0 && <p>年間目標に付けた写真と感想も取り込まれます。</p>}
     <p>共用端末など、ご自身の記録か分からない場合は端末に残してください。</p>
-    <button className="primary" onClick={() => setChoice('import')}>自分の目標を取り込む</button>
+    <button className="primary" onClick={() => setChoice({raw:pending.raw, lifeRaw:pending.lifeRaw, uid})}>自分の目標を取り込む</button>
     <button onClick={() => setChoice('skip')}>端末に残す</button>
   </main>
   if (!goals) return <BoardLoading message="年間ボードを同期中…"/>

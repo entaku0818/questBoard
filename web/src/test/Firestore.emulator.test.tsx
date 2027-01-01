@@ -47,7 +47,17 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     await setDoc(doc(clients[0],goalPath),goal)
     await expect(getDoc(doc(clients[2],key))).rejects.toMatchObject({code:'permission-denied'})
     await expect(getDoc(doc(clients[2],goalPath))).rejects.toMatchObject({code:'permission-denied'})
+    const guestKey = 'questboard-annual-v1'
+    const guestGoal = {id:'guest',year,month:1,title:'端末の旅行',photo:'guest-photo',note:'guest-note'}
+    localStorage.setItem(guestKey,JSON.stringify([guestGoal]))
+    localStorage.setItem('questboard-annual-pending:'+JSON.stringify(uid),
+      JSON.stringify([{id:'onboard',year,month:0,title:'本人の目標'}]))
     const view = render(<SyncedAnnualBoard uid={uid}/>)
+    fireEvent.click(await screen.findByText('端末に残す',{}, {timeout:8000}))
+    await screen.findByText('本人の目標')
+    expect((await getDoc(doc(clients[1],key+'/annual/'+year+'-guest'))).exists()).toBe(false)
+    expect((await getDoc(doc(clients[1],key+'/annual/'+year+'-onboard'))).data()?.title).toBe('本人の目標')
+    expect(JSON.parse(localStorage.getItem(guestKey)!)).toEqual([guestGoal])
     fireEvent.click(await screen.findByLabelText('旅を達成',{}, {timeout:8000}))
     fireEvent.change(screen.getByLabelText('感想'),{target:{value:'記録'}})
     fireEvent.click(screen.getByText('保存'))

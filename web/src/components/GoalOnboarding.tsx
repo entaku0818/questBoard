@@ -9,7 +9,6 @@ import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase'
 
 const draftKey = 'questboard-welcome-draft'
-const annualKey = 'questboard-annual-v1'
 type Draft = { year: number; titles: string[]; review: boolean; sharedStepDone?: boolean }
 
 export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () => void; onDismiss?: () => void }) {
@@ -42,14 +41,18 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
   async function finish() {
     setBusy(true)
     setError('')
+    let uid: string
     try {
       if (!auth.currentUser) await signInWithPopup(auth, googleProvider)
+      if (!auth.currentUser?.uid) throw new Error('No active account')
+      uid = auth.currentUser.uid
     } catch {
       setBusy(false)
       setError('ログインが完了しませんでした。目標は残っています。もう一度お試しください。')
       return
     }
     try {
+      const annualKey = 'questboard-annual-pending:' + JSON.stringify(uid)
       const existing = JSON.parse(localStorage.getItem(annualKey) ?? '[]')
       const additions = goals.map(title => ({
         title, year: draft.year, month: 0, id: crypto.randomUUID(),

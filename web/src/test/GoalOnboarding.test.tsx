@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
+import { auth } from '../lib/firebase'
 import { signInWithPopup } from 'firebase/auth'
 import GoalOnboarding from '../components/GoalOnboarding'
 
@@ -8,6 +9,7 @@ vi.mock('../lib/firebase', () => ({ auth: { currentUser: null }, googleProvider:
 
 beforeEach(() => {
   localStorage.clear()
+  Object.assign(auth,{currentUser:null})
   vi.clearAllMocks()
 })
 
@@ -33,10 +35,15 @@ test('入力後にだけログインを表示し、キャンセルと再読み�
   localStorage.setItem('questboard-annual-v1', JSON.stringify([{ title:'読書' }]))
   render(<GoalOnboarding onFinish={finish}/>)
   expect(screen.getByText('登山')).toBeVisible()
+  vi.mocked(signInWithPopup).mockImplementationOnce(async () => {
+    Object.assign(auth,{currentUser:{uid:'alice'}})
+    return undefined as never
+  })
   fireEvent.click(screen.getByRole('button',{name:/Google/}))
   await waitFor(() => expect(finish).toHaveBeenCalledOnce())
-  expect(JSON.parse(localStorage.getItem('questboard-annual-v1')!)).toEqual([
-    {title:'読書'}, expect.objectContaining({ title:'登山', month:0 }),
+  expect(JSON.parse(localStorage.getItem('questboard-annual-v1')!)).toEqual([{title:'読書'}])
+  expect(JSON.parse(localStorage.getItem('questboard-annual-pending:"alice"')!)).toEqual([
+    expect.objectContaining({ title:'登山', month:0 }),
   ])
   expect(localStorage.getItem('questboard-welcome-draft')).toBeNull()
 })
