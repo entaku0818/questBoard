@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, createUserWithEmailAndPassword } from 'firebase/auth'
-import { connectFirestoreEmulator, getFirestore, doc, setDoc, getDocFromServer, onSnapshot, updateDoc, terminate } from 'firebase/firestore'
+import { connectFirestoreEmulator, getFirestore, collection, getDocsFromServer, doc, setDoc, getDocFromServer, onSnapshot, updateDoc, terminate } from 'firebase/firestore'
 
 assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:19099')
 assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:18732')
@@ -54,6 +54,14 @@ try {
   assert.equal(final.bucketList.length,3)
   assert.equal(final.bucketList[2].title,'散歩')
   assert.deepEqual((await getDocFromServer(annual)).data(),{...record,month:5})
+  const saved = await getDocsFromServer(collection(ref,'annual'))
+  const added = saved.docs.filter(d=>d.id!==annual.id).sort((a,b)=>a.id.localeCompare(b.id))
+  assert.deepEqual(added.map(d=>d.data().title),['花見','登山'])
+  for (const entry of added) {
+    assert.equal(entry.data().month,4)
+    assert.equal(entry.data().year,2027)
+    assert.equal(entry.id,'2027-'+entry.data().id)
+  }
   console.log('Web → iOS → Web round trip passed')
 } finally {
   stop?.()

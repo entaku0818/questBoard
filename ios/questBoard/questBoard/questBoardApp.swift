@@ -24,6 +24,10 @@ struct questBoardApp: App {
         WindowGroup {
             #if DEBUG && os(iOS)
             if ProcessInfo.processInfo.arguments.contains("-QuestUITest"),
+               let run = ProcessInfo.processInfo.environment["QUEST_ANNUAL_DRAFT"],
+               let key = UUID(uuidString: run) {
+                AnnualComposer(uid: key.uuidString, year: 2027, preview: true)
+            } else if ProcessInfo.processInfo.arguments.contains("-QuestUITest"),
                let raw = ProcessInfo.processInfo.environment["QUEST_ANNUAL"],
                let records = try? JSONDecoder().decode([AnnualGoal].self, from: Data(raw.utf8)) {
                 NavigationStack { AnnualBoard(uid: "", previewGoals: records) }

@@ -128,3 +128,26 @@ extension QuestBoardTests {
     }
 }
 #endif
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test func annualDraftRecovery() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = AnnualDraft.file(uid: "user", year: 2027, directory: folder)
+        let draft = AnnualDraft(text: "花見\r\n\n 登山 ", month: 4)
+        try draft.persist(to: file)
+        #expect(try AnnualDraft.load(file) == draft)
+        #expect(try AnnualDraft.load(AnnualDraft.file(uid: "other", year: 2027, directory: folder)) == nil)
+        #expect(try AnnualDraft.load(AnnualDraft.file(uid: "user", year: 2028, directory: folder)) == nil)
+        #expect(draft.titles == ["花見", "登山"])
+        #expect(!AnnualDraft(text: String(repeating: "春", count: 151)).valid)
+        let other = AnnualDraft(text: "読書")
+        try other.persist(to: file)
+        try draft.clear(file)
+        #expect(try AnnualDraft.load(file) == other)
+        try other.clear(file)
+        #expect(try AnnualDraft.load(file) == nil)
+    }
+}
+#endif

@@ -48,6 +48,7 @@ struct AnnualBoard: View {
     @State private var listener: ListenerRegistration?
     @State private var session = UUID()
     @State private var status = ""
+    @State private var composing = false
     @State private var saving = false
     @State private var failed = false
 
@@ -98,6 +99,14 @@ struct AnnualBoard: View {
             }
         }
         .navigationTitle("年間ボード")
+        .toolbar {
+            if previewGoals == nil {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { composing = true } label: { Label("目標を追加", systemImage: "plus") }
+                }
+            }
+        }
+        .sheet(isPresented: $composing) { AnnualComposer(uid: uid, year: year) }
         .disabled(saving)
         .onAppear(perform: listen)
         .onChange(of: year) { _, _ in listen() }

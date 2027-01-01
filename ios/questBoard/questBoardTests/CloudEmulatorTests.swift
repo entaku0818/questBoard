@@ -41,6 +41,9 @@ final class CloudEmulatorTests: XCTestCase {
             try await goal.move(to: 6, db: db, uid: uid)
             XCTFail("Stale update should be rejected")
         } catch { }
+        let draft = AnnualDraft(text: "  花見 \r\n\n  登山 ", month: 4)
+        try await draft.submit(db: db, uid: uid, year: 2027)
+        try await draft.submit(db: db, uid: uid, year: 2027)
         let first = try await ref.getDocument(source: .server)
         var feed = CloudFeed()
         feed.receive(first.data() ?? [:], subscription: feed.subscription, cached: false, pending: false)

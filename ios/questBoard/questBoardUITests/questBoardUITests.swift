@@ -1,6 +1,30 @@
 import XCTest
 
 final class QuestBoardUITests: XCTestCase {
+    @MainActor func testAnnualDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
+        app.launchEnvironment["QUEST_ANNUAL_DRAFT"] = UUID().uuidString
+        app.launch()
+        let field = app.descendants(matching: .any)["annualTitles"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        field.tap()
+        field.typeText("Spring\n\nSummer")
+        XCTAssertTrue(app.buttons["annualSubmit"].label.contains("2"))
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        XCTAssertTrue((field.value as? String)?.contains("Summer") == true)
+        XCTAssertTrue(app.buttons["annualSubmit"].label.contains("2"))
+        app.buttons["下書きを破棄"].tap()
+        app.buttons["破棄する"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(field.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["annualSubmit"].isEnabled)
+    }
+
     @MainActor func testAnnualReview() {
         continueAfterFailure = false
         let app = XCUIApplication()
