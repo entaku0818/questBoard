@@ -103,3 +103,28 @@ extension QuestBoardTests {
     }
 }
 #endif
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test @MainActor func webUpdatesRequireCurrentServerSnapshot() {
+        var feed = CloudFeed()
+        let session = feed.subscription
+        feed.selected = ["a", "b"]
+        let data = ["bucketList": [["id": "a", "title": "旅行"]]]
+        feed.receive(data, subscription: session, cached: true, pending: false)
+        #expect(feed.remote == nil)
+        feed.receive(data, subscription: session, cached: false, pending: true)
+        #expect(feed.remote == nil)
+        feed.receive(data, subscription: session, cached: false, pending: false)
+        #expect(feed.remote?.first?.title == "旅行")
+        #expect(feed.selected == ["b"])
+        feed.receive(["bucketList": [["id": "a", "title": "温泉"]]], subscription: session, cached: false, pending: false)
+        #expect(feed.remote?.first?.title == "温泉")
+        feed.receive([:], subscription: session, cached: true, pending: false)
+        #expect(feed.remote?.first?.title == "温泉")
+        feed = CloudFeed()
+        feed.receive(data, subscription: session, cached: false, pending: false)
+        #expect(feed.remote == nil)
+    }
+}
+#endif

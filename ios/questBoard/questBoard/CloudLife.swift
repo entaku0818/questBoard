@@ -5,15 +5,40 @@ import FirebaseAuth
 import FirebaseFirestore
 import GoogleSignIn
 
+struct CloudFeed {
+    var subscription = UUID()
+    var connection = ""
+    var remote: [BucketItem]?
+    var selected = Set<String>()
+
+    mutating func receive(_ data: [String: Any], subscription current: UUID, cached: Bool, pending: Bool) {
+        guard subscription == current else { return }
+        if cached {
+            connection = "接続待ちです。最新の内容と異なる場合があります。"
+            return
+        }
+        guard !pending else { return }
+        do {
+            let items = try Firestore.Decoder().decode(UserData.self, from: data).bucketList
+            remote = items
+            selected.subtract(items.map(\.id))
+            connection = "Web版の変更を自動で反映しています"
+        } catch {
+            remote = nil
+            connection = "目標の形式を確認できませんでした。"
+        }
+    }
+}
+
 struct CloudLife: View {
     static var available: Bool { FirebaseApp.app() != nil }
     let local: [BucketItem]
     @Environment(\.dismiss) private var dismiss
     @State private var user = Auth.auth().currentUser
-    @State private var remote: [BucketItem]?
+    @State private var feed = CloudFeed()
+    @State private var listener: ListenerRegistration?
     @State private var busy = false
     @State private var message = ""
-    @State private var selected = Set<String>()
     @State private var confirming = false
 
     var body: some View {
@@ -25,15 +50,16 @@ struct CloudLife: View {
                         Button("ログアウト") {
                             do {
                                 try Auth.auth().signOut()
+                                stopListening()
                                 GIDSignIn.sharedInstance.signOut()
                                 self.user = nil
-                                selected.removeAll()
-                                remote = nil
+                                feed = CloudFeed()
                                 message = ""
                             } catch { message = "ログアウトできませんでした。" }
                         }
                     }
-                    if let remote {
+                    if !feed.connection.isEmpty { Text(feed.connection).font(.footnote).foregroundStyle(.secondary) }
+                    if let remote = feed.remote {
                         Section("Web版の目標") {
                             if remote.isEmpty { Text("まだ目標がありません") }
                             ForEach(remote) { item in
@@ -50,20 +76,20 @@ struct CloudLife: View {
                                 Text("選んだ目標のメモ・期限・アクションも追加します。追加後、端末版とWeb版は別々に編集できます。").font(.footnote)
                                 ForEach(candidates) { item in
                                     Button {
-                                        if !selected.insert(item.id).inserted { selected.remove(item.id) }
+                                        if !feed.selected.insert(item.id).inserted { feed.selected.remove(item.id) }
                                     } label: {
-                                        Label(item.title, systemImage: selected.contains(item.id) ? "checkmark.square.fill" : "square")
+                                        Label(item.title, systemImage: feed.selected.contains(item.id) ? "checkmark.square.fill" : "square")
                                     }
                                 }
-                                Button("選択した目標を追加（\(selected.count)件）") { confirming = true }
-                                    .disabled(selected.isEmpty)
+                                Button("選択した目標を追加（\(feed.selected.count)件）") { confirming = true }
+                                    .disabled(feed.selected.isEmpty)
                                     .confirmationDialog("このアカウントに追加しますか？", isPresented: $confirming) {
                                         Button("追加する") { perform { try await write(user.uid, toggle: nil) } }
                                     } message: { Text(user.email ?? "ログイン中のアカウント") }
                             }
                         }
                     }
-                    Button("最新の内容を読み込む") { perform { try await refresh(user.uid) } }
+                    Button("再接続") { listen(user.uid) }
                 } else {
                     Text("Web版と同じGoogleアカウントで、人生リストの確認と達成チェックができます。この端末の目標は自動で送信されません。")
                     Button("Googleでログイン") { perform { try await login() } }
@@ -75,7 +101,11 @@ struct CloudLife: View {
             .navigationTitle("Web版の人生リスト")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("閉じる") { dismiss() } }
-            .onAppear { if let user { perform { try await refresh(user.uid) } } }
+            .onAppear { if let user { listen(user.uid) } }
+            .onChange(of: user?.uid) { _, uid in
+                if let uid { listen(uid) } else { stopListening() }
+            }
+            .onDisappear { stopListening() }
         }
     }
 
@@ -87,7 +117,7 @@ struct CloudLife: View {
             defer { busy = false }
             do { try await operation() }
             catch {
-                message = user == nil ? "ログインが完了しませんでした。" : "通信または更新に失敗しました。最新の内容を読み込んでください。"
+                message = user == nil ? "ログインが完了しませんでした。" : "通信または更新に失敗しました。再接続してからお試しください。"
             }
         }
     }
@@ -102,15 +132,34 @@ struct CloudLife: View {
         let credential = GoogleAuthProvider.credential(withIDToken: token, accessToken: result.user.accessToken.tokenString)
         let account = try await Auth.auth().signIn(with: credential).user
         user = account
-        try await refresh(account.uid)
     }
 
-    private func refresh(_ uid: String) async throws {
-        let doc = try await Firestore.firestore().collection("users").document(uid).getDocument(source: .server)
-        guard Auth.auth().currentUser?.uid == uid else { throw Failure.invalid }
-        let items = try Firestore.Decoder().decode(UserData.self, from: doc.data() ?? [:]).bucketList
-        remote = items
-        selected.subtract(items.map(\.id))
+    private func stopListening() {
+        feed.subscription = UUID()
+        listener?.remove()
+        listener = nil
+        feed.connection = ""
+    }
+
+    private func listen(_ uid: String) {
+        stopListening()
+        let current = feed.subscription
+        feed.connection = "Web版に接続中…"
+        message = ""
+        listener = Firestore.firestore().collection("users").document(uid)
+            .addSnapshotListener(includeMetadataChanges: true) { snapshot, error in
+                Task { @MainActor in
+                    guard current == feed.subscription, user?.uid == uid else { return }
+                    guard Auth.auth().currentUser?.uid == uid, error == nil, let snapshot else {
+                        stopListening()
+                        feed = CloudFeed()
+                        message = "Web版に接続できませんでした。ログイン状態を確認して再接続してください。"
+                        return
+                    }
+                    feed.receive(snapshot.data() ?? [:], subscription: current,
+                                 cached: snapshot.metadata.isFromCache, pending: snapshot.metadata.hasPendingWrites)
+                }
+            }
     }
 
     enum Failure: Error { case invalid }
@@ -140,7 +189,7 @@ struct CloudLife: View {
         guard Auth.auth().currentUser?.uid == uid else { throw Failure.invalid }
         let db = Firestore.firestore()
         let ref = db.collection("users").document(uid)
-        let add = local.filter { selected.contains($0.id) }
+        let add = local.filter { feed.selected.contains($0.id) }
         _ = try await db.runTransaction { tx, error in
             do {
                 let data = try tx.getDocument(ref).data() ?? [:]
@@ -150,7 +199,7 @@ struct CloudLife: View {
             } catch let failure { error?.pointee = failure as NSError }
             return nil
         }
-        try await refresh(uid)
+        if toggle == nil { feed.selected.subtract(add.map(\.id)) }
     }
 }
 #endif
