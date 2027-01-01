@@ -12,7 +12,7 @@ vi.mock('firebase/firestore', () => {
     runTransaction: (_:unknown, fn: (tx:unknown) => Promise<void>) =>
       fn({ get:(id:string) => ({exists:()=>store.has(id), data:()=>store.get(id)}), set,
         update:(id:string, data:object) => set(id, {...(store.get(id) as object), ...data}) }),
-    writeBatch: () => ({set, delete:(id:string)=>store.delete(id),commit:async()=>{}}),
+    writeBatch: () => ({set, update:(id:string, data:object) => set(id, {...(store.get(id) as object), ...data}), delete:(id:string)=>store.delete(id),commit:async()=>{}}),
     onSnapshot: (path:string,_:unknown,cb:(snapshot:unknown)=>void) => {
       cb({docs:[...store].filter(([id])=>id.startsWith(path+'/')).map(([,g])=>({data:()=>g})), metadata:{}})
       return () => {}
@@ -55,4 +55,24 @@ test('ログイン時に連携元を取り込み、他の人生リスト項目�
     bucketList:[{id:'other',status:'進行中'},{id:'hike',status:'完了'}]
   }))
   expect(store.get('users/test/annual/'+year+'-life-hike')).toHaveProperty('date')
+})
+
+test('クラウドの並べ替えで他端末の感想を上書きせず、再取得した順番を復元する', async () => {
+  localStorage.clear()
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  const year = new Date().getFullYear()
+  const path = 'users/sort/annual/'+year+'-'
+  const first = {id:'a', year, title:'登山', month:1}
+  store.set(path+'a',first)
+  store.set(path+'b',{...first,id:'b',title:'旅行'})
+  const view = render(<SyncedAnnualBoard uid="sort"/>)
+  fireEvent.click(await screen.findByRole('button',{name:/並べ替え/}))
+  store.set(path+'a',{...first,note:'別端末で記録'})
+  fireEvent.click(screen.getByLabelText('旅行を上へ'))
+  fireEvent.click(screen.getByText('順番を保存'))
+  expect(store.get(path+'a')).toMatchObject({note:'別端末で記録',position:1})
+  view.unmount()
+  render(<SyncedAnnualBoard uid="sort"/>)
+  expect((await screen.findAllByRole('article'))[0]).toHaveTextContent('旅行')
 })

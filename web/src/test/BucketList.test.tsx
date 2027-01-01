@@ -75,3 +75,18 @@ test('今年やるは同名でもIDで連携し、達成を取り消すと元の
   expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('進行中')
   vi.restoreAllMocks()
 })
+
+test('人生リストの並べ替えはキャンセル可能で、保存後も順番を保持する', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  localStorage.clear()
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key,JSON.stringify(['読書','散歩'].map(title => ({title,id:title,status:'未着手',category:'その他'}))))
+  render(<BucketList/>)
+  for (const action of ['キャンセル','順番を保存']) {
+    fireEvent.click(screen.getByText(/並べ替え/,{selector:'button'}))
+    fireEvent.click(screen.getByLabelText('読書を下へ'))
+    fireEvent.click(screen.getByText(action))
+    expect(JSON.parse(localStorage.getItem(key)!)[0].id).toBe(action === 'キャンセル' ? '読書' : '散歩')
+  }
+})

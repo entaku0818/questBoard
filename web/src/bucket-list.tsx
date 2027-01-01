@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import ReorderList from './components/ReorderList'
 import ShareCard from './components/ShareCard'
 import StatsCard from './components/StatsCard'
 import { auth, db } from './lib/firebase'
@@ -138,8 +139,8 @@ export default function BucketList({ planned, plan }: {
       const { beforeAnnual, ...manual } = item
       return manual
     })
-    setItems(newItems)
     localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
+    setItems(newItems)
     if (user) {
       setDoc(doc(db, 'users', user.uid), { bucketList: newItems, updatedAt: Date.now() }, { merge: true })
     }
@@ -611,6 +612,16 @@ export default function BucketList({ planned, plan }: {
         </div>
       )}
 
+      {(!auth.currentUser || loadedUid === auth.currentUser.uid) && <ReorderList items={filtered} save={ordered => {
+        const slots = new Set(filtered)
+        let index = 0
+        try {
+          saveItems(items.map(item => slots.has(item) ? ordered[index++] : item))
+          return true
+        } catch {
+          return false
+        }
+      }}/>}
       {filtered.length === 0 ? (
         <p className="bucket-list__empty">
           {items.length === 0 ? 'まだアイテムがありません。追加してみましょう！' : 'フィルター条件に一致するアイテムがありません。'}

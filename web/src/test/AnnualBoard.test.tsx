@@ -136,3 +136,19 @@ test('翌年に引き継いだ達成が残る間は人生リストの完了を�
   expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('完了')
   vi.restoreAllMocks()
 })
+
+test('予定月を絞って並べ替えても他の月の位置と連携を維持する', () => {
+  HTMLDialogElement.prototype.close = function () { this.open = false; this.dispatchEvent(new Event('close')) }
+  const year = new Date().getFullYear()
+  localStorage.setItem('questboard-annual-v1', JSON.stringify(['海','山','川'].map((title,i) =>
+    ({id:title, title, year, month:i === 1 ? 2 : 1, bucketId:title}))))
+  const view = render(<AnnualBoard/>)
+  fireEvent.click(screen.getByRole('button',{name:'1月'}))
+  fireEvent.click(screen.getByText(/並べ替え/,{selector:'button'}))
+  fireEvent.click(screen.getByLabelText('川を上へ'))
+  fireEvent.click(screen.getByText('順番を保存'))
+  view.unmount()
+  render(<AnnualBoard/>)
+  expect(screen.getAllByRole('article').map(row => row.querySelector('b')?.textContent)).toEqual(['川','山','海'])
+  expect(screen.getAllByText('人生リストから')).toHaveLength(3)
+})

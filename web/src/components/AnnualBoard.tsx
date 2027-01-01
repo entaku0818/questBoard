@@ -1,3 +1,4 @@
+import ReorderList from './ReorderList'
 import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
 import { useState } from 'react'
@@ -11,6 +12,7 @@ export type Goal = {
   note?: string
   photo?: string
   bucketId?: string
+  position?: number
 }
 
 const key = 'questboard-annual-v1'
@@ -26,7 +28,7 @@ export type LifeView = (props: {
 export default function AnnualBoard({ cloud, login, life }: {
   login?: React.ReactNode
   life?: LifeView
-  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife) => boolean; status: string }
+  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean) => boolean; status: string }
 }) {
   const now = new Date()
   const current = now.getFullYear()
@@ -52,6 +54,7 @@ export default function AnnualBoard({ cloud, login, life }: {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const goals = data.goals.filter(g => g.year === year)
+    .sort((a,b) => (a.position ?? Infinity) - (b.position ?? Infinity))
   const done = goals.filter(g => g.date).sort((a,b) => b.date!.localeCompare(a.date!))
   const percent = goals.length ? Math.round(done.length * 100 / goals.length) : 0
   const start = Date.UTC(year, 0, 1)
@@ -69,7 +72,7 @@ export default function AnnualBoard({ cloud, login, life }: {
   const visible = review ? records : goals.filter(g => filter < 0 || g.month === filter)
   const pending = goals.filter(g => !g.date && !data.goals.some(n => n.id === g.id && n.year === year+1))
 
-  function save(next: Goal[]) {
+  function save(next: Goal[], sorting = false) {
     try {
       // A carried goal can have several annual records. Only the last undo reopens it.
       const completed = (list: Goal[]) => new Set(list.flatMap(g => g.bucketId && g.date ? [g.bucketId] : []))
@@ -85,7 +88,7 @@ export default function AnnualBoard({ cloud, login, life }: {
         const { beforeAnnual, ...rest } = item
         return { ...rest, status:item.status === '完了' ? beforeAnnual : item.status }
       }) : undefined
-      if (cloud) return cloud.save(next, updateLife)
+      if (cloud) return cloud.save(next, updateLife, sorting)
       if (localStorage.getItem(key) !== local.raw) {
         setMessage('保存データを確認できません。ページを再読み込みしてください。')
         return false
@@ -226,6 +229,15 @@ export default function AnnualBoard({ cloud, login, life }: {
     </>}
     {message && <p role="alert">{message}</p>}
     {!visible.length && <p className="annual-empty">{review ? '達成したことがここに並びます。' : filter < 0 ? 'まずは、今年やりたいことをひとつ。' : 'この月の予定はまだありません。'}</p>}
+    {!review && <ReorderList items={visible} save={ordered => {
+      const slots = new Set(visible)
+      let index = 0
+      const positions = new Map(goals.map((goal,i) => [slots.has(goal) ? ordered[index++] : goal,i]))
+      return save(data.goals.map(goal => {
+        const position = positions.get(goal)
+        return position === undefined || position === goal.position ? goal : { ...goal, position }
+      }), true)
+    }}/>}
     {visible.map(g => <article key={g.year + g.id}>
       <button className="check" aria-label={g.title + (g.date ? 'の達成を取り消す' : 'を達成')} onClick={() => {
         if (g.date) {
@@ -249,7 +261,7 @@ export default function AnnualBoard({ cloud, login, life }: {
     <footer>
       {pending.length > 0 && year < 9999 && <button onClick={() => {
         if (confirm('未達成の' + pending.length + '件を翌年にコピーしますか？ 元の予定は残ります。') &&
-          save([...data.goals, ...pending.map(g => ({ ...g, year: year+1 }))])) {
+          save([...data.goals, ...pending.map(({position, ...g}) => ({ ...g, year: year+1 }))])) {
           setMessage((year+1) + '年に引き継ぎました。')
         }
       }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
