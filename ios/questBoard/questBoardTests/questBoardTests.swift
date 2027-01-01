@@ -47,6 +47,20 @@ struct QuestBoardTests {
 }
 
 extension QuestBoardTests {
+    @Test @MainActor func suggestionPreservesDraft() throws {
+        let dir = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = LifeStore(file: dir.appending(path: "goals.json"))
+        let item = BucketItem(title: "読書", deadline: "2027-04-03", notes: "図書館")
+        let draft = GoalDraft(item: item, actionText: "予約", originalStatus: item.status)
+        try store.writeDraft(draft, for: nil)
+        for _ in 0..<2 { try store.appendSuggestion("登山", to: BucketItem(title: "")) }
+        var expected = draft
+        expected.item.title = "読書\n登山"
+        #expect(try store.draft(for: nil) == expected)
+        #expect(try store.load().isEmpty)
+    }
+
     @Test @MainActor func webCompatibility() throws {
         let decoder = JSONDecoder()
         func read(_ json: String) throws -> [BucketItem] {

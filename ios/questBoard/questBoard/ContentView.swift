@@ -28,6 +28,14 @@ struct LifeStore {
         try JSONEncoder().encode(draft).write(to: url, options: .atomic)
     }
 
+    func appendSuggestion(_ title: String, to newItem: BucketItem) throws {
+        var pending = try draft(for: nil) ?? GoalDraft(item: newItem, actionText: "", originalStatus: newItem.status)
+        guard !pending.item.goalTitles(splitLines: true).contains(title) else { return }
+        if !pending.item.title.isEmpty && !pending.item.title.hasSuffix("\n") { pending.item.title += "\n" }
+        pending.item.title += title
+        try writeDraft(pending, for: nil)
+    }
+
     let file: URL
 
     static var device: LifeStore {
@@ -60,7 +68,7 @@ struct ContentView: View {
     @State private var deleting: BucketItem?
     @State private var sharing: BucketItem?
     @State private var guide = false
-    @State private var addAfterGuide = false
+    @State private var addAfterGuide: String?
     @State private var sorting = false
     @State private var query = ""
     @State private var loaded = false
@@ -135,16 +143,16 @@ struct ContentView: View {
                     Button { sorting = true } label: { Label("並べ替え", systemImage: "arrow.up.arrow.down") }
                         .accessibilityIdentifier("sortGoals")
                 }
-                Button(action: add) { Label("追加", systemImage: "plus") }
+                Button { add("") } label: { Label("追加", systemImage: "plus") }
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
             }
             .sheet(isPresented: $guide, onDismiss: {
-                if addAfterGuide { addAfterGuide = false; add() }
+                if let title = addAfterGuide { addAfterGuide = nil; add(title) }
             }) {
                 NavigationStack {
                     ScrollView {
-                        LifeGuide {
-                            addAfterGuide = true
+                        LifeGuide { title in
+                            addAfterGuide = title
                             guide = false
                         }.padding()
                     }
@@ -193,8 +201,12 @@ struct ContentView: View {
         catch { self.error = true }
     }
 
-    private func add() {
-        editing = BucketItem(title: "", createdAt: Date().ISO8601Format())
+    private func add(_ suggestion: String) {
+        let newItem = BucketItem(title: "", createdAt: Date().ISO8601Format())
+        do {
+            if !suggestion.isEmpty { try store.appendSuggestion(suggestion, to: newItem) }
+            editing = newItem
+        } catch { self.error = true }
     }
 
     private func commit(_ changes: [BucketItem]) -> Bool {

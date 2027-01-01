@@ -23,7 +23,13 @@ final class QuestBoardUITests: XCTestCase {
         guide.name = "Guide"
         guide.lifetime = .keepAlways
         add(guide)
-        app.buttons["closeGuide"].tap()
+        let suggestion = app.buttons["useSuggestion"]
+        if !suggestion.isHittable { app.swipeUp() }
+        suggestion.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, "屋久島で星空を見る")
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.buttons["屋久島で星空を見るを達成"].waitForExistence(timeout: 5))
         app.buttons["sortGoals"].tap()
         app.buttons["Secondを上へ"].tap()
         app.buttons["saveOrder"].tap()
