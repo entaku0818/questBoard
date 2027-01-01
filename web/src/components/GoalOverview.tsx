@@ -18,11 +18,13 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
   const [source,setSource] = useState('両ボード')
   const [filter,setFilter] = useState('すべて')
 
+  const [original,setOriginal] = useState<Item>()
   const [draft,setDraft] = useState<Item>()
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
   const draftKey = (id:string) => 'questboard-life-draft:' + JSON.stringify(uid ?? null) + ':edit:' + id
   function open(item:Item) {
+    setOriginal(item)
     setError('')
     try {
       const fields = JSON.parse(localStorage.getItem(draftKey(item.id)) ?? 'null')
@@ -39,17 +41,24 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
   }
 
   async function saveLife(item:Item, editing = false) {
+    if (busy) return
+    const conflict = new Error('別の端末で更新されました。最新の内容を確認してください。')
     const update = (list:Item[]) => {
-      if (!list.some(row => row.id === item.id)) throw new Error('Missing item')
+      if (!list.some(row => row.id === item.id)) throw conflict
       return list.map(row => {
         if (row.id !== item.id) return row
         const next = {...row}
+        if (!editing && row.status !== item.status) throw conflict
         if (editing) {
-          next.title = item.title.trim()
-          next.category = item.category
-          next.deadline = item.deadline ?? ''
-          next.notes = item.notes ?? ''
-          next.status = item.status
+          if (!original || original.id !== item.id) throw conflict
+          for (const field of ['title','category','deadline','notes','status'] as const) {
+            const value = field === 'title' ? item.title.trim() : item[field] ?? ''
+            const before = original[field] ?? ''
+            const latest = row[field] ?? ''
+            if (value === before) continue
+            if (latest !== before && latest !== value) throw conflict
+            next[field] = value
+          }
           if (next.status !== row.status) delete next.beforeCheck
         } else if (row.status === '完了') {
           next.status = row.beforeCheck ?? row.beforeAnnual ?? '未着手'
@@ -81,7 +90,7 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
         localStorage.removeItem(draftKey(item.id))
         setDraft(undefined)
       }
-    } catch { setError('保存できませんでした。接続と保存先を確認してください。') }
+    } catch (reason) { setError(reason === conflict ? conflict.message : '保存できませんでした。接続と保存先を確認してください。') }
     finally { setBusy(false) }
   }
 
@@ -172,7 +181,7 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
     {items && !visible.length && <p className="annual-empty">{rows.length ? '条件に合う目標がありません。' : 'まだ目標がありません。'}</p>}
     {draft && <dialog ref={node => { if (node && !node.open) node.showModal() }}
       onCancel={e => { if (busy) e.preventDefault(); else setDraft(undefined) }}>
-      <form onSubmit={e => { e.preventDefault(); void saveLife(draft,true) }}>
+      <form inert={busy} aria-busy={busy} onSubmit={e => { e.preventDefault(); void saveLife(draft,true) }}>
         <h3>人生リストを編集</h3>
         <label>目標名<input required maxLength={100} value={draft.title} onChange={e => change({title:e.target.value})}/></label>
         <label>カテゴリ<select value={draft.category} onChange={e => change({category:e.target.value})}>

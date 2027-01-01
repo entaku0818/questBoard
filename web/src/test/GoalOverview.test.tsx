@@ -89,3 +89,26 @@ test('一覧で年間目標を編集し、達成と取り消しを連携元に�
   vi.restoreAllMocks()
   localStorage.clear()
 })
+
+test('一覧で編集中に別タブで達成した目標を未達成に戻さず、同じ項目の競合では下書きを残す', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  localStorage.clear()
+  const key = 'questboard-bucket-list'
+  const item = {id:'b',title:'練習',category:'健康',status:'進行中'}
+  localStorage.setItem(key,JSON.stringify([item]))
+  render(<GoalOverview annual={[]}/>)
+  fireEvent.click(screen.getByLabelText('練習を編集'))
+  fireEvent.change(screen.getByLabelText('目標名'),{target:{value:'水泳'}})
+  const done = {...item,status:'完了',beforeCheck:'進行中'}
+  localStorage.setItem(key,JSON.stringify([done]))
+  fireEvent.click(screen.getByText('保存'))
+  expect(JSON.parse(localStorage.getItem(key)!)).toEqual([{...done,title:'水泳'}])
+  fireEvent.click(screen.getByLabelText('水泳を編集'))
+  fireEvent.change(screen.getByLabelText('目標名'),{target:{value:'海で泳ぐ'}})
+  localStorage.setItem(key,JSON.stringify([{...done,title:'川で泳ぐ'}]))
+  fireEvent.click(screen.getByText('保存'))
+  expect(screen.getByRole('alert')).toHaveTextContent('別の端末')
+  expect(localStorage.getItem(key)).toContain('川で泳ぐ')
+  expect(localStorage.getItem('questboard-life-draft:null:edit:b')).toContain('海で泳ぐ')
+  localStorage.clear()
+})

@@ -39,7 +39,7 @@ Web は公開済み。新規ユーザーへの告知拡大は、下記 P0 の実
 ## 検証記録
 
 - Web dfd1285 で本番ビルド成功。lint はエラー0件、警告21件（同時編集対応後は19件）。[GitHub Actions](https://github.com/entaku0818/questBoard/actions/runs/53107424396)。
-- Firestoreエミュレータ v1.19.8 にルートの firestore.rules を読み込ませ、web で `FIRESTORE_EMULATOR_HOST=127.0.0.1:18732 npm test` を実行。74件成功。通常のCIではエミュレータ用の1件をスキップ。
+- Firestoreエミュレータ v1.19.8 にルートの firestore.rules を読み込ませ、web で `FIRESTORE_EMULATOR_HOST=127.0.0.1:18732 npm test` を実行。一覧の競合テスト追加後に75件成功。通常のCIではエミュレータ用の1件をスキップ。
 - エミュレータでは同じUIDの別クライアントで年間目標の達成・取り消しを確認。別UIDの読み取り拒否、共有項目の限定と共有停止も確認。書き込み拒否時の下書き維持はモックで検証。運用データの変更や本番アカウントの切り替えは実施していない。
 - Xcode 27.1、iPhone 18 Pro Simulator。QuestBoardTests.roundTrip は空データ・書き戻し・破損データの読み込み拒否を確認。QuestBoardUITests.testAddCompleteAndReopen は専用テスト領域で追加、達成、再起動、達成取り消しを確認。両方成功。iOS・macOS の Release は CODE_SIGNING_ALLOWED=NO でビルド成功。
 
