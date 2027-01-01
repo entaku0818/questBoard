@@ -59,6 +59,8 @@ struct ContentView: View {
     @State private var editing: BucketItem?
     @State private var deleting: BucketItem?
     @State private var sharing: BucketItem?
+    @State private var guide = false
+    @State private var addAfterGuide = false
     @State private var sorting = false
     @State private var query = ""
     @State private var loaded = false
@@ -88,13 +90,7 @@ struct ContentView: View {
                 if !loaded {
                     Button("読み込みを再試行", action: load)
                 } else if items.isEmpty {
-                    ContentUnavailableView {
-                        Label("最初の目標を決めよう", systemImage: "flag.fill")
-                    } description: {
-                        Text("いつかやってみたいことを、ひとつ書いてみましょう。")
-                    } actions: {
-                        Button("目標を追加", action: add).buttonStyle(.borderedProminent)
-                    }
+                    LifeGuide(add: add)
                 } else if filtered.isEmpty {
                     ContentUnavailableView.search(text: query)
                 } else {
@@ -133,12 +129,35 @@ struct ContentView: View {
             .navigationTitle("人生リスト")
             .searchable(text: $query, prompt: "目標名・カテゴリで検索")
             .toolbar {
+                Button { guide = true } label: { Label("使い方", systemImage: "questionmark.circle") }
+                    .accessibilityIdentifier("showGuide").disabled(!loaded)
                 if filtered.count > 1 {
                     Button { sorting = true } label: { Label("並べ替え", systemImage: "arrow.up.arrow.down") }
                         .accessibilityIdentifier("sortGoals")
                 }
                 Button(action: add) { Label("追加", systemImage: "plus") }
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
+            }
+            .sheet(isPresented: $guide, onDismiss: {
+                if addAfterGuide { addAfterGuide = false; add() }
+            }) {
+                NavigationStack {
+                    ScrollView {
+                        LifeGuide {
+                            addAfterGuide = true
+                            guide = false
+                        }.padding()
+                    }
+                    .navigationTitle("人生リストの使い方")
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("閉じる") { guide = false }.accessibilityIdentifier("closeGuide")
+                        }
+                    }
+                }
+                #if os(macOS)
+                .frame(width: 460, height: 600)
+                #endif
             }
             .sheet(item: $sharing) { AchievementPreview(title: $0.title) }
             .sheet(isPresented: $sorting) {

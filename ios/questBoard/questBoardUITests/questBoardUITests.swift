@@ -7,7 +7,8 @@ final class QuestBoardUITests: XCTestCase {
         app.launchArguments = ["-QuestUITest"]
         app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
         app.launch()
-        app.buttons["addGoal"].tap()
+        XCTAssertTrue(app.buttons["guideAdd"].waitForExistence(timeout: 6))
+        app.buttons["guideAdd"].tap()
         let field = app.descendants(matching: .any)["goalTitle"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 6))
         field.tap()
@@ -16,6 +17,13 @@ final class QuestBoardUITests: XCTestCase {
         app.buttons["saveGoal"].tap()
         XCTAssertTrue(app.buttons["Firstを達成"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Secondを達成"].exists)
+        app.buttons["showGuide"].tap()
+        XCTAssertTrue(app.buttons["guideAdd"].waitForExistence(timeout: 5))
+        let guide = XCTAttachment(screenshot: app.screenshot())
+        guide.name = "Guide"
+        guide.lifetime = .keepAlways
+        add(guide)
+        app.buttons["closeGuide"].tap()
         app.buttons["sortGoals"].tap()
         app.buttons["Secondを上へ"].tap()
         app.buttons["saveOrder"].tap()
