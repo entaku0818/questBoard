@@ -2,7 +2,7 @@ import GoalInputs from './GoalInputs'
 import ReorderList from './ReorderList'
 import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
-import { useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 
 export type Goal = {
   id: string
@@ -22,6 +22,8 @@ const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 type LifeEntry = { id: string; status: string; beforeAnnual?: string }
 export type UpdateLife = (items: LifeEntry[]) => LifeEntry[]
 export type LifeView = (props: {
+  edit: (goal:Goal) => void
+  toggle: (goal:Goal) => void
   annual: Goal[]
   planned: Set<string>
   plan: (item: {id:string; title:string}) => boolean
@@ -74,12 +76,12 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const [showLogin, setShowLogin] = useState(false)
   const [sharing, setSharing] = useState<string[]>()
   const [review, setReview] = useState(false)
-  const [draft, renderDraft] = useState<Goal>()
+  const [draft, setDraft] = useState<Goal>()
   const activeRecord = useRef<Goal | undefined>(undefined)
-  function setDraft(value:Goal | undefined) {
-    activeRecord.current = value
-    renderDraft(value)
-  }
+  useLayoutEffect(() => {
+    activeRecord.current = draft
+    return () => { activeRecord.current = undefined }
+  }, [draft])
   const [editError, setEditError] = useState('')
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
   function openRecord(goal:Goal) {
@@ -96,8 +98,8 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   function editRecord(goal:Goal) {
     setDraft(goal)
     try {
-      const {id,year,title,date,note,photo} = goal
-      localStorage.setItem(editKey(goal), JSON.stringify({id,year,title,date,note,photo:photo ?? null}))
+      const {id,year,title,month,date,note,photo} = goal
+      localStorage.setItem(editKey(goal), JSON.stringify({id,year,title,month,date,note,photo:photo ?? null}))
       setEditError('')
     } catch { setEditError('下書きを保存できません。ブラウザの空き容量をご確認ください。') }
   }
@@ -193,11 +195,49 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     }
   }
 
+  function toggle(g:Goal) {
+    if (g.date) {
+      if (confirm('達成日・写真・感想を削除して未達成に戻しますか？') &&
+        update({ ...g, date: undefined, note: undefined, photo: undefined })) discardRecord(g)
+    } else {
+      const date = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
+      openRecord({ ...g, date })
+    }
+  }
+
+  const editor = draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
+      <form onSubmit={e => {
+        e.preventDefault()
+        if (draft.title.trim() && update({ ...draft, title: draft.title.trim() })) discardRecord(draft)
+      }}>
+        <h3>{draft.date !== undefined ? '達成の記録' : '予定を編集'}</h3>
+        <label>やりたいこと<input required maxLength={150} value={draft.title} onChange={e => editRecord({...draft,title:e.target.value})}/></label>
+        {life && <label>予定月<select value={draft.month} onChange={e => editRecord({...draft,month:Number(e.target.value)})}>
+          {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
+        </select></label>}
+        {draft.date !== undefined && <>
+          <label>達成日<input required type="date" value={draft.date} onChange={e => editRecord({...draft,date:e.target.value})}/></label>
+          <label>感想<textarea value={draft.note ?? ''} onChange={e => editRecord({...draft,note:e.target.value})}/></label>
+          <label>写真<input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) void attach(file) }}/></label>
+          {draft.photo && <><img src={draft.photo} alt="写真のプレビュー"/><button type="button" onClick={() => editRecord({...draft,photo:undefined})}>写真を外す</button></>}
+        </>}
+        {editError ? <p role="alert">{editError}</p> : <small>閉じても下書きはこのブラウザに残ります。</small>}
+        {message && <p role="alert">{message}</p>}
+        <button type="button" disabled={busy} onClick={() => discardRecord(draft)}>下書きを破棄</button>
+        <div>
+          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id))) discardRecord(draft) }}>削除</button>
+          <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
+          <button className="primary" disabled={busy}>保存</button>
+        </div>
+      </form>
+    </dialog>
+
   if (life) {
     const planned = new Set(data.goals.flatMap(g => g.year === current && g.bucketId ? [g.bucketId] : []))
     return <>
       {message && <p role="alert">{message}</p>}
-      {life({ annual:data.goals, planned, plan: item => {
+      {editor && <div className="annual">{editor}</div>}
+      {life({ edit:openRecord, toggle, annual:data.goals, planned, plan: item => {
         if (planned.has(item.id)) return false
         const saved = save([...data.goals, {
           id:'life-' + item.id, bucketId:item.id, year:current, month:0, title:item.title,
@@ -286,15 +326,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       }), true)
     }}/>}
     {visible.map(g => <article key={g.year + g.id}>
-      <button className="check" aria-label={g.title + (g.date ? 'の達成を取り消す' : 'を達成')} onClick={() => {
-        if (g.date) {
-          if (confirm('達成日・写真・感想を削除して未達成に戻しますか？') &&
-            update({ ...g, date: undefined, note: undefined, photo: undefined })) discardRecord(g)
-        } else {
-          const date = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
-          openRecord({ ...g, date })
-        }
-      }}>{g.date ? '✓' : ''}</button>
+      <button className="check" aria-label={g.title + (g.date ? 'の達成を取り消す' : 'を達成')} onClick={() => toggle(g)}>{g.date ? '✓' : ''}</button>
       <button className="entry" onClick={() => openRecord(g)}>
         <b>{g.title}</b>
         {g.bucketId && <small>人生リストから</small>}
@@ -315,28 +347,6 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
       <p>{cloud?.status ?? 'このブラウザに保存中。ログインすると目標・感想・写真を同期します。'}</p>
     </footer>
-    {draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
-      <form onSubmit={e => {
-        e.preventDefault()
-        if (draft.title.trim() && update({ ...draft, title: draft.title.trim() })) discardRecord(draft)
-      }}>
-        <h3>{draft.date !== undefined ? '達成の記録' : '予定を編集'}</h3>
-        <label>やりたいこと<input required maxLength={150} value={draft.title} onChange={e => editRecord({...draft,title:e.target.value})}/></label>
-        {draft.date !== undefined && <>
-          <label>達成日<input required type="date" value={draft.date} onChange={e => editRecord({...draft,date:e.target.value})}/></label>
-          <label>感想<textarea value={draft.note ?? ''} onChange={e => editRecord({...draft,note:e.target.value})}/></label>
-          <label>写真<input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) void attach(file) }}/></label>
-          {draft.photo && <><img src={draft.photo} alt="写真のプレビュー"/><button type="button" onClick={() => editRecord({...draft,photo:undefined})}>写真を外す</button></>}
-        </>}
-        {editError ? <p role="alert">{editError}</p> : <small>閉じても下書きはこのブラウザに残ります。</small>}
-        {message && <p role="alert">{message}</p>}
-        <button type="button" disabled={busy} onClick={() => discardRecord(draft)}>下書きを破棄</button>
-        <div>
-          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id))) discardRecord(draft) }}>削除</button>
-          <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
-          <button className="primary" disabled={busy}>保存</button>
-        </div>
-      </form>
-    </dialog>}
+    {editor}
   </main>
 }

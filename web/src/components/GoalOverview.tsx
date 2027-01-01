@@ -1,16 +1,88 @@
 import { useEffect, useState } from 'react'
-import { doc, onSnapshot } from 'firebase/firestore'
+import { doc, onSnapshot, runTransaction } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import type { Goal } from './AnnualBoard'
 
-type Item = { id:string; title:string; category:string; status:string; deadline?:string }
+type Item = { id:string; title:string; category:string; status:string; deadline?:string; notes?:string; beforeAnnual?:string; beforeCheck?:string }
 
-export default function GoalOverview({ annual, uid }: { annual:Goal[]; uid?:string | null }) {
+export default function GoalOverview({ annual, uid, edit, toggle }: {
+  annual:Goal[]
+  uid?:string | null
+  edit?: (goal:Goal) => void
+  toggle?: (goal:Goal) => void
+}) {
   const [items,setItems] = useState<Item[]>()
   const [failed,setFailed] = useState(false)
   const [year,setYear] = useState(new Date().getFullYear())
   const [query,setQuery] = useState('')
   const [filter,setFilter] = useState('すべて')
+
+  const [draft,setDraft] = useState<Item>()
+  const [busy,setBusy] = useState(false)
+  const [error,setError] = useState('')
+  const draftKey = (id:string) => 'questboard-life-draft:' + JSON.stringify(uid ?? null) + ':edit:' + id
+  function open(item:Item) {
+    setError('')
+    try {
+      const fields = JSON.parse(localStorage.getItem(draftKey(item.id)) ?? 'null')
+      setDraft({...item,...fields,id:item.id})
+    } catch { setDraft(item) }
+  }
+  function change(fields:Partial<Item>) {
+    if (!draft) return
+    const next = {...draft,...fields}
+    setDraft(next)
+    const {title,category,status,deadline,notes} = next
+    try { localStorage.setItem(draftKey(next.id),JSON.stringify({title,category,status,deadline,notes})) }
+    catch { setError('下書きを保存できませんでした。') }
+  }
+
+  async function saveLife(item:Item, editing = false) {
+    const update = (list:Item[]) => {
+      if (!list.some(row => row.id === item.id)) throw new Error('Missing item')
+      return list.map(row => {
+        if (row.id !== item.id) return row
+        const next = {...row}
+        if (editing) {
+          next.title = item.title.trim()
+          next.category = item.category
+          next.deadline = item.deadline ?? ''
+          next.notes = item.notes ?? ''
+          next.status = item.status
+          if (next.status !== row.status) delete next.beforeCheck
+        } else if (row.status === '完了') {
+          next.status = row.beforeCheck ?? row.beforeAnnual ?? '未着手'
+          delete next.beforeCheck
+        } else {
+          next.beforeCheck = row.status
+          next.status = '完了'
+        }
+        if (next.status !== '完了') delete next.beforeAnnual
+        return next
+      })
+    }
+    setBusy(true)
+    setError('')
+    try {
+      if (uid) {
+        const ref = doc(db,'users',uid)
+        await runTransaction(db,async tx => {
+          const snap = await tx.get(ref)
+          tx.update(ref,{bucketList:update(snap.data()?.bucketList ?? []),updatedAt:Date.now()})
+        })
+      } else {
+        const key = 'questboard-bucket-list'
+        const next = update(JSON.parse(localStorage.getItem(key) ?? '[]'))
+        localStorage.setItem(key,JSON.stringify(next))
+        setItems(next)
+      }
+      if (editing) {
+        localStorage.removeItem(draftKey(item.id))
+        setDraft(undefined)
+      }
+    } catch { setError('保存できませんでした。接続と保存先を確認してください。') }
+    finally { setBusy(false) }
+  }
 
   useEffect(() => {
     if (uid) {
@@ -23,7 +95,7 @@ export default function GoalOverview({ annual, uid }: { annual:Goal[]; uid?:stri
       if (Array.isArray(local)) setItems(local)
       else setFailed(true)
     } catch { setFailed(true) }
-  },[uid])
+  },[uid,annual])
 
   const life = new Map((items ?? []).map(item => [item.id,item]))
   const goals = annual.filter(g => g.year === year)
@@ -58,6 +130,7 @@ export default function GoalOverview({ annual, uid }: { annual:Goal[]; uid?:stri
       <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>
     {failed ? <p role="alert">人生リストを読み込めませんでした。年間ボードのみ表示しています。</p>
       : !items && <p role="status">人生リストを読み込み中…</p>}
+    {error && !draft && <p role="alert">{error}</p>}
     <p aria-live="polite">{visible.length} / {rows.length} 件</p>
     {visible.map(({goal,item}) => {
       const status = goal ? (goal.date ? '達成済み' : '未達成') : item?.status
@@ -66,14 +139,46 @@ export default function GoalOverview({ annual, uid }: { annual:Goal[]; uid?:stri
         goal && item ? '人生リスト（'+item.status+'）' : item && '人生リスト', item?.category, item?.deadline && '期限 '+item.deadline,
         goal?.date && goal.date+' 達成',
       ].filter(Boolean)
+      const title = goal?.title ?? item!.title
+      const done = goal ? !!goal.date : item?.status === '完了'
       return <article key={goal ? 'annual-'+goal.id : 'life-'+item?.id}>
-        <div><b>{goal?.title ?? item?.title}</b>
+        <button className="check" disabled={busy} aria-pressed={done}
+          aria-label={title + (done ? 'の達成を取り消す' : 'を達成')}
+          onClick={() => goal ? toggle?.(goal) : void saveLife(item!)}>{done ? '✓' : ''}</button>
+        <button className="entry" aria-label={title+'を編集'} disabled={busy}
+          onClick={() => goal ? edit?.(goal) : open(item!)}>
+          <b>{title}</b>
           {goal && item && item.title !== goal.title && <small>人生リスト名　{item.title}</small>}
           <small>{details.join(' · ')}</small>
-        </div>
+        </button>
+        <div className="overview-actions">
         <span data-done={status === '完了' || status === '達成済み'}>{status}</span>
+        <button disabled={busy} onClick={() => goal ? edit?.(goal) : open(item!)}>編集</button>
+        {goal && item && <button disabled={busy} onClick={() => open(item)}>人生リストを編集</button>}
+        </div>
       </article>
     })}
     {items && !visible.length && <p className="annual-empty">{rows.length ? '条件に合う目標がありません。' : 'まだ目標がありません。'}</p>}
+    {draft && <dialog ref={node => { if (node && !node.open) node.showModal() }}
+      onCancel={e => { if (busy) e.preventDefault(); else setDraft(undefined) }}>
+      <form onSubmit={e => { e.preventDefault(); void saveLife(draft,true) }}>
+        <h3>人生リストを編集</h3>
+        <label>目標名<input required maxLength={100} value={draft.title} onChange={e => change({title:e.target.value})}/></label>
+        <label>カテゴリ<select value={draft.category} onChange={e => change({category:e.target.value})}>
+          {['旅行','学習','体験','創作','健康','その他'].map(c => <option key={c}>{c}</option>)}
+        </select></label>
+        <label>期限<input type="date" value={draft.deadline ?? ''} onChange={e => change({deadline:e.target.value})}/></label>
+        <label>状態<select value={draft.status} onChange={e => change({status:e.target.value})}>
+          {['未着手','進行中','完了'].map(s => <option key={s}>{s}</option>)}
+        </select></label>
+        <label>メモ<textarea maxLength={500} value={draft.notes ?? ''} onChange={e => change({notes:e.target.value})}/></label>
+        {error && <p role="alert">{error}</p>}
+        <div>
+          <button type="button" disabled={busy} onClick={() => { localStorage.removeItem(draftKey(draft.id)); setDraft(undefined) }}>下書きを破棄</button>
+          <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>閉じる</button>
+          <button className="primary" disabled={busy || !draft.title.trim()}>保存</button>
+        </div>
+      </form>
+    </dialog>}
   </main>
 }

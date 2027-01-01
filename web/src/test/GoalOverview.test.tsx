@@ -45,3 +45,44 @@ test('ログイン中の一覧は端末の人生リストを混ぜない', () =>
   expect(screen.queryByText('端末')).toBeNull()
   localStorage.clear()
 })
+
+test('一覧から人生リストを編集してチェックを戻すと進行中に戻る', () => {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key,JSON.stringify([{id:'a',title:'水泳',category:'健康',status:'進行中',actions:[{id:'task'}]}]))
+  render(<GoalOverview annual={[]}/>)
+  fireEvent.click(screen.getByLabelText('水泳を編集'))
+  fireEvent.change(screen.getByLabelText('目標名'),{target:{value:'海で泳ぐ'}})
+  fireEvent.click(screen.getByText('保存'))
+  fireEvent.click(screen.getByLabelText('海で泳ぐを達成'))
+  expect(JSON.parse(localStorage.getItem(key)!)[0].status).toBe('完了')
+  fireEvent.click(screen.getByLabelText('海で泳ぐの達成を取り消す'))
+  expect(JSON.parse(localStorage.getItem(key)!)[0]).toMatchObject({title:'海で泳ぐ',status:'進行中',actions:[{id:'task'}]})
+  localStorage.clear()
+})
+
+test('一覧で年間目標を編集し、達成と取り消しを連携元に反映する', async () => {
+  const {default: AnnualBoard} = await import('../components/AnnualBoard')
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  const year = new Date().getFullYear()
+  localStorage.setItem('questboard-annual-v1',JSON.stringify([{id:'annual',bucketId:'a',title:'海',year,month:1}]))
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key,JSON.stringify([{id:'a',title:'海',status:'進行中',category:'旅行'}]))
+  render(<AnnualBoard life={props => <GoalOverview {...props}/>}/>)
+  fireEvent.change(screen.getByRole('searchbox'),{target:{value:'海'}})
+  fireEvent.click(screen.getByLabelText('海を編集'))
+  fireEvent.change(screen.getByLabelText('やりたいこと'),{target:{value:'海へ行く'}})
+  fireEvent.change(screen.getByLabelText('予定月'),{target:{value:'8'}})
+  fireEvent.click(screen.getByText('保存'))
+  expect(screen.getByRole('article')).toHaveTextContent('8月')
+  fireEvent.click(screen.getByLabelText('海へ行くを達成'))
+  fireEvent.change(screen.getByLabelText('感想'),{target:{value:'晴れ'}})
+  fireEvent.click(screen.getByText('保存'))
+  expect(screen.getByRole('article')).toHaveTextContent('人生リスト（完了）')
+  vi.spyOn(window,'confirm').mockReturnValue(true)
+  fireEvent.click(screen.getByLabelText('海へ行くの達成を取り消す'))
+  expect(screen.getByRole('article')).toHaveTextContent('人生リスト（進行中）')
+  expect(screen.getByRole('searchbox')).toHaveValue('海')
+  vi.restoreAllMocks()
+  localStorage.clear()
+})

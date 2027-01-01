@@ -132,7 +132,7 @@ export default function App() {
     <div className="page-content page-content--bucket">
       <BucketList {...props} />
     </div>
-  ) : page === 'overview' ? ({annual}) => <GoalOverview annual={annual} uid={uid}/> : undefined
+  ) : page === 'overview' ? ({annual,edit,toggle}) => <GoalOverview annual={annual} uid={uid} edit={edit} toggle={toggle}/> : undefined
 
   return (
     <Theme.Provider value={{ color, select }}>

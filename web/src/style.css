@@ -2487,3 +2487,9 @@ html:has(.app.board-app), body:has(.app.board-app) {
   .board-app .app-nav { order:3; flex:1 0 100%; justify-content:space-between; }
   .board-app .app-nav-btn { padding:8px 6px; }
 }
+
+.overview .overview-actions { display:grid; justify-items:center; gap:4px; }
+.overview .overview-actions button { font-size:12px; padding:7px; color:var(--accent); }
+.overview .check { flex:none; width:36px; height:36px; }
+.overview .entry { padding-inline:4px; }
+.annual dialog label select { display:block; width:100%; margin-top:6px; font-size:16px; }
