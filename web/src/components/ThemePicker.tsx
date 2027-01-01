@@ -14,7 +14,7 @@ export default function ThemePicker() {
   const { color, select } = useContext(Theme)
   return <div className="palette" role="group" aria-label="テーマカラー">
     {themes.map(t => <button key={t.color} type="button" aria-label={t.name} title={t.name}
-      aria-pressed={color === t.color} style={{ background:t.color }}
+      aria-pressed={color === t.color} style={{ backgroundColor:t.color }}
       onClick={() => select(t.color)}>{color === t.color ? '✓' : ''}</button>)}
   </div>
 }

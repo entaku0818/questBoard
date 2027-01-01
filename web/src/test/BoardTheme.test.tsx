@@ -29,3 +29,23 @@ test('初回設定の保存色と選択色をSafariとページ背景に反映�
     localStorage.clear()
   }
 })
+
+test.each([
+  ['森','#11614c'],['海','#235ca0'],['夕暮れ','#ac482c'],['藤','#73509b'],['桜','#a23b63'],
+])('%sの選択と再表示で上下の色・保存値・選択ボタンが一致する', async (name, color) => {
+  localStorage.clear()
+  const first = render(<App />)
+  fireEvent.click(await screen.findByRole('button',{name}))
+  expect(localStorage.getItem('questboard-theme')).toBe(color)
+  first.unmount()
+  const second = render(<App />)
+  try {
+    expect(await screen.findByRole('button',{name,pressed:true})).toHaveStyle({backgroundColor:color})
+    expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(1)
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content',color)
+    expect(document.documentElement.style.getPropertyValue('--board-edge')).toBe(color)
+  } finally {
+    second.unmount()
+    localStorage.clear()
+  }
+})

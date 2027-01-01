@@ -2257,6 +2257,21 @@ button:hover { background: var(--accent-hover); }
 .board-app .palette button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:2px; }
 .board-app .welcome .palette { gap:14px; }
 .board-app .welcome .palette button { width:36px; height:36px; }
+@media (pointer:coarse), (max-width:540px) {
+  .board-app .palette { gap:0; padding:0; flex-wrap:wrap; }
+  .board-app .welcome .palette { gap:6px; }
+  .board-app .palette button, .board-app .welcome .palette button {
+    --swatch-inset:9px;
+    box-sizing:border-box; width:44px; height:44px; flex:none;
+    padding:var(--swatch-inset); background-clip:content-box;
+    display:grid; place-items:center; line-height:1;
+  }
+  .board-app .welcome .palette button { --swatch-inset:4px; }
+  .board-app .palette button[aria-pressed=true] {
+    outline-offset:calc(2px - var(--swatch-inset));
+  }
+  .board-app .palette button:focus-visible { box-shadow:0 0 0 2px var(--text); }
+}
 .board-app .welcome label { margin-top:8px; font-size:14px; font-weight:600; }
 .board-app .auth-user { flex-wrap:wrap; min-width:0; }
 .board-app .auth-name { max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
