@@ -108,6 +108,25 @@
 		};
 /* End PBXGroup section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		AE0000000000000000000001 /* Verify iOS archive Firebase settings */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/check-firebase.sh",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
+				"$(SRCROOT)/AuthInfo.plist",
+			);
+			name = "Verify iOS archive Firebase settings";
+			outputPaths = ();
+			runOnlyForDeploymentPostprocessing = 1;
+			shellPath = /bin/sh;
+			shellScript = "if [ \"$PLATFORM_NAME\" = iphoneos ]; then /bin/sh \"$SCRIPT_INPUT_FILE_0\" \"$SCRIPT_INPUT_FILE_1\" \"$SCRIPT_INPUT_FILE_2\"; fi";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXNativeTarget section */
 		6110B88F2FD869810068280C /* questBoard */ = {
 			isa = PBXNativeTarget;
@@ -116,6 +135,7 @@
 				6110B88C2FD869810068280C /* Sources */,
 				6110B88D2FD869810068280C /* Frameworks */,
 				6110B88E2FD869810068280C /* Resources */,
+				AE0000000000000000000001 /* Verify iOS archive Firebase settings */,
 			);
 			buildRules = (
 			);

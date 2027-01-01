@@ -172,3 +172,8 @@ GitHub Actions の Web ジョブは、リポジトリの firestore.rules とロ�
 - ローカルFirebaseで、同じ人生目標を2年にわたり達成した状態から片方を取り消しても完了のまま、最後の1件を取り消すと未着手に復帰することを確認。Web SDKで2年分の予定と他の目標が残り、各年の記録だけが削除されたことを照合した。確認後に写真が差し替わった場合の取り消しも拒否した。
 - 関連する年間目標のIDをサーバーから取得し、取得した各目標の状態をトランザクション内で再確認する。ID取得直後に別端末で新しい関連目標を作成し、同時に達成した場合までは保証できない。
 - Firebase連携と取り消しを含むRelease Archiveが成功。codesign --verify --strict、対象端末・Bundle ID・Firebaseプロジェクト・GoogleのURLスキームを照合。開発署名のRelease版をiPhoneにインストールし、起動後のプロセス継続を確認した。配布署名、TestFlight、本番ログインの検証は含まない。
+
+### 配布前検査（1月2日）
+
+- 1.0（1）の開発署名付きRelease Archiveを検証した。アーカイブ時にFirebaseの設定を照合し、設定欠落と不一致を拒否する。設定なし・Bundle ID・プロジェクトID・アプリID・APIキー空欄・クライアントID・逆順ID・戻り先の8ケースと正常系を確認。正常系はXcode Archiveと署名検証にも成功。
+- ローカルにApple Distribution証明書は1件。既存設定でのApp Store Connect向けIPA書き出しは com.entaku.questBoard の配布プロファイルが見つからず失敗。Apple Developerへのサインインが必要で、リモートのプロファイルとApp Store Connect上のアプリ登録有無は未確認。証明書やプロファイルの作成・失効、アップロード、審査提出は行っていない。
