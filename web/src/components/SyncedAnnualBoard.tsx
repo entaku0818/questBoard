@@ -80,7 +80,7 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
     return () => { cancelled = true; unsubscribe?.() }
   }, [uid, attempt, choice])
 
-  function save(next: Goal[], updateLife?: UpdateLife, sorting = false) {
+  function save(next: Goal[], updateLife?: UpdateLife, sorting = false, onSaved?: () => void) {
     if (!goals) return false
     const ref = collection(db, 'users', uid, 'annual')
     const before = new Map(goals.map(g => [identity(g),g]))
@@ -101,14 +101,14 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
         const items = user.data()?.bucketList
         if (Array.isArray(items)) tx.update(userRef, { bucketList:updateLife(items), updatedAt:Date.now() })
         writeGoals(tx)
-      }).catch(() => setError('連携を保存できませんでした。接続を確認して再度お試しください。'))
+      }).then(onSaved).catch(() => setError('連携を保存できませんでした。接続を確認して再度お試しください。'))
     } else {
       const batch = writeBatch(db)
       if (sorting) {
         // Reordering must not rewrite photos or overwrite edits on another device.
         for (const goal of changes) batch.update(doc(ref,identity(goal)), { position:goal.position })
       } else writeGoals(batch)
-      batch.commit().catch(() => setError('変更を保存できませんでした。再接続してからもう一度編集してください。'))
+      batch.commit().then(onSaved).catch(() => setError('変更を保存できませんでした。再接続してからもう一度編集してください。'))
     }
     return true
   }

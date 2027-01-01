@@ -33,7 +33,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   owner?: string
   login?: React.ReactNode
   life?: LifeView
-  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean) => boolean; status: string }
+  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean, onSaved?: () => void) => boolean; status: string }
 }) {
   const now = new Date()
   const current = now.getFullYear()
@@ -86,6 +86,8 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
   const [pendingRecord,setPendingRecord] = useState<Goal>()
   function openRecord(goal:Goal) {
+    if (waiting) return
+    setBackground(false)
     setPendingRecord(undefined)
     setEditError('')
     try {
@@ -137,7 +139,9 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const visible = review ? records : goals.filter(g => filter < 0 || g.month === filter)
   const pending = goals.filter(g => !g.date && !data.goals.some(n => n.id === g.id && n.year === year+1))
 
-  function save(next: Goal[], sorting = false) {
+  const [waiting,setWaiting] = useState(false)
+  const [background,setBackground] = useState(false)
+  function save(next: Goal[], sorting = false, onSaved?: () => void) {
     try {
       // A carried goal can have several annual records. Only the last undo reopens it.
       const completed = (list: Goal[]) => new Set(list.flatMap(g => g.bucketId && g.date ? [g.bucketId] : []))
@@ -153,7 +157,17 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         const { beforeAnnual, ...rest } = item
         return { ...rest, status:item.status === '完了' ? beforeAnnual : item.status }
       }) : undefined
-      if (cloud) return cloud.save(next, updateLife, sorting)
+      if (cloud) {
+        if (!onSaved) return cloud.save(next,updateLife,sorting)
+        setWaiting(true)
+        setBackground(false)
+        const accepted = cloud.save(next,updateLife,sorting,() => {
+          setWaiting(false)
+          onSaved()
+        })
+        if (!accepted) setWaiting(false)
+        return accepted
+      }
       if (localStorage.getItem(key) !== local.raw) {
         setMessage('保存データを確認できません。ページを再読み込みしてください。')
         return false
@@ -171,16 +185,18 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         throw error
       }
       setData({ goals: next, raw })
+      onSaved?.()
       setMessage('')
       return true
     } catch {
+      setWaiting(false)
       setMessage('保存できませんでした。ブラウザの空き容量や保存設定を確認してください。')
       return false
     }
   }
 
-  function update(goal: Goal) {
-    return save(data.goals.map(g => g.year === goal.year && g.id === goal.id ? goal : g))
+  function update(goal: Goal, onSaved?: () => void) {
+    return save(data.goals.map(g => g.year === goal.year && g.id === goal.id ? goal : g), false, onSaved)
   }
 
   async function attach(file: File) {
@@ -205,6 +221,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   }
 
   function toggle(g:Goal) {
+    if (waiting) return
     if (g.date) {
       if (confirm('達成日・写真・感想を削除して未達成に戻しますか？') &&
         update({ ...g, date: undefined, note: undefined, photo: undefined })) discardRecord(g)
@@ -214,15 +231,22 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     }
   }
 
-  const editor = draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
-      <form onSubmit={e => {
+  const editor = draft && !background && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={e => { if (waiting || busy) e.preventDefault(); else setDraft(undefined) }}>
+      {waiting && <>
+        <p role="status">保存中… 完了するまで下書きを保持します。</p>
+        <button type="button" onClick={() => setBackground(true)}>閉じて待つ</button>
+      </>}
+      <form inert={waiting} onSubmit={e => {
         e.preventDefault()
         const title = draft.title.trim()
-        if (!title || !update({ ...draft, title })) return
-        if (pendingRecord) {
-          editRecord({...draft,title})
-          setDraft(undefined)
-        } else discardRecord(draft)
+        if (!title || waiting || busy) return
+        if (cloud) editRecord(draft)
+        update({ ...draft, title }, () => {
+          if (pendingRecord) {
+            editRecord({...draft,title})
+            setDraft(undefined)
+          } else discardRecord(draft)
+        })
       }}>
         <h3>{draft.date !== undefined ? '達成の記録' : '予定を編集'}</h3>
         {pendingRecord && <small>達成記録の下書きがあります。予定を保存しても未達成のままです。チェックボタンから記録を再開できます。</small>}
@@ -253,6 +277,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     const planned = new Set(data.goals.flatMap(g => g.year === current && g.bucketId ? [g.bucketId] : []))
     return <>
       {message && <p role="alert">{message}</p>}
+      {waiting && !editor && <p role="status">保存中…</p>}
       {editor && <div className="annual">{editor}</div>}
       {life({ edit:openRecord, toggle, annual:data.goals, planned, plan: item => {
         if (planned.has(item.id)) return false
@@ -271,7 +296,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   }
 
   return <main className="annual">
-    <div className="year-switch">
+    <div inert={waiting} className="year-switch">
       {[-1,1].map(step => <button key={step} aria-label={step < 0 ? '前年' : '翌年'}
         disabled={year + step < 1000 || year + step > 9999}
         onClick={() => { changeYear(year+step); setFilter(-1); setMessage('') }}>
@@ -283,7 +308,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       <span>{year < current ? '終了' : year === current ? '残り ' + days + ' 日' : '全 ' + days + ' 日'}</span>
       <progress value={percent} max="100" aria-label="年間達成率"/>
     </section>
-    <nav>
+    <nav inert={waiting}>
       <button aria-pressed={!review} onClick={() => setReview(false)}>リスト</button>
       <button aria-pressed={review} onClick={() => setReview(true)}>振り返り</button>
       {goals.length > 0 && <button onClick={() => setSharing(goals.map(g => g.title))}>目標をシェア</button>}
@@ -309,17 +334,19 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       <h3>{month ? months[month]+'に達成したこと' : '年間の達成記録'} · {records.length}件</h3>
     </section>}
     {!review && <>
-      <form className="annual-add" onSubmit={e => {
+      {waiting && !editor && <p role="status">保存中… 完了するまで下書きを保持します。</p>}
+      <form className="annual-add" inert={waiting} onSubmit={e => {
         e.preventDefault()
-        if (!titles.length || tooLong) return
+        if (!titles.length || tooLong || waiting) return
         const month = plannedMonth
         const additions = titles.map(title => ({ title, month, year, id: crypto.randomUUID() }))
-        if (save([...data.goals, ...additions])) {
+        const field = e.currentTarget.querySelector('input')
+        save([...data.goals, ...additions], false, () => {
           if (!goals.length) setSharing(titles)
           changeEntry([''])
-          if (goals.length) e.currentTarget.querySelector('input')?.focus()
+          if (goals.length) field?.focus()
           if (filter !== month) setFilter(-1)
-        }
+        })
       }}>
         <GoalInputs rows={entry} change={changeEntry}/>
         {draftError ? <small role="alert">{draftError}</small> : titles.length > 0 && <small>このブラウザに下書き保存済み</small>}
@@ -328,7 +355,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         </select>
         <button className="primary" disabled={!titles.length || tooLong}>{titles.length > 1 ? titles.length+'件追加' : '追加'}</button>
       </form>
-      <div className="months">{['すべて', ...months].map((m,i) =>
+      <div inert={waiting} className="months">{['すべて', ...months].map((m,i) =>
         <button key={m} aria-pressed={filter === i-1} onClick={() => { setFilter(i-1); changeEntry(entry,Math.max(i-1,0)) }}>{m}</button>)}</div>
     </>}
     {message && <p role="alert">{message}</p>}
