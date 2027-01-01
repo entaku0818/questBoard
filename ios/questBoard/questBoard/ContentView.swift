@@ -58,12 +58,16 @@ struct ContentView: View {
     @State private var items: [BucketItem] = []
     @State private var editing: BucketItem?
     @State private var deleting: BucketItem?
+    @State private var sharing: BucketItem?
     @State private var sorting = false
     @State private var query = ""
     @State private var loaded = false
     @State private var error = false
     private let store = LifeStore.device
-    private let accent = Color(red: 0.07, green: 0.38, blue: 0.30)
+    @Environment(\.colorScheme) private var scheme
+    private var accent: Color {
+        scheme == .dark ? Color(red: 0.41, green: 0.85, blue: 0.70) : Color(red: 0.07, green: 0.38, blue: 0.30)
+    }
     private var filtered: [BucketItem] {
         items.filter { query.isEmpty || $0.title.localizedStandardContains(query) || $0.category.localizedStandardContains(query) }
     }
@@ -114,6 +118,11 @@ struct ContentView: View {
                                         .font(.caption).foregroundStyle(.secondary)
                                 }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain)
+                            if item.isDone {
+                                Button { sharing = item } label: {
+                                    Image(systemName: "square.and.arrow.up").frame(width: 44, height: 44)
+                                }.buttonStyle(.borderless).accessibilityLabel(item.title + "をシェア")
+                            }
                         }
                         .swipeActions {
                             Button("削除", role: .destructive) { deleting = item }
@@ -131,6 +140,7 @@ struct ContentView: View {
                 Button(action: add) { Label("追加", systemImage: "plus") }
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
             }
+            .sheet(item: $sharing) { AchievementPreview(title: $0.title) }
             .sheet(isPresented: $sorting) {
                 GoalSorter(order: filtered) { order in
                     guard let next = items.reorderingVisible(order) else { return false }

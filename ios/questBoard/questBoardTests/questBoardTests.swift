@@ -1,8 +1,16 @@
+import CoreGraphics
 import Foundation
 import Testing
 @testable import questBoard
 
 struct QuestBoardTests {
+    @Test @MainActor func achievementImage() throws {
+        let card = AchievementCard(title: String(repeating: "山", count: 100))
+        let image = try #require(card.render())
+        #expect(image.width == 1080)
+        #expect(image.height == 1080)
+    }
+
     @Test @MainActor func filteredSort() {
         let a = BucketItem(title: "旅")
         let b = BucketItem(title: "料理")

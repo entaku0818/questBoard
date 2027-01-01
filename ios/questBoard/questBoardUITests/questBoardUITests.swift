@@ -76,7 +76,15 @@ final class QuestBoardUITests: XCTestCase {
         app.launch()
         let undo = app.buttons[title + "の達成を取り消す"]
         XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        app.buttons[title + "をシェア"].tap()
+        XCTAssertTrue(app.buttons["shareImage"].waitForExistence(timeout: 5))
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Achievement"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["closeShare"].tap()
         undo.tap()
+        XCTAssertFalse(app.buttons[title + "をシェア"].exists)
         XCTAssertTrue(check.waitForExistence(timeout: 5))
     }
 }
