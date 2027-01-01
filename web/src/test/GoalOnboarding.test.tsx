@@ -37,7 +37,7 @@ test('入力後にだけログインを表示し、キャンセルと再読み�
   expect(screen.getByText('登山')).toBeVisible()
   vi.mocked(signInWithPopup).mockImplementationOnce(async () => {
     Object.assign(auth,{currentUser:{uid:'alice'}})
-    return undefined as never
+    return {user:auth.currentUser} as never
   })
   fireEvent.click(screen.getByRole('button',{name:/Google/}))
   await waitFor(() => expect(finish).toHaveBeenCalledOnce())
@@ -118,4 +118,47 @@ test('次へ進む前の入力とシェアから戻った編集内容を復元�
   open()
   expect(screen.getByLabelText('目標 1')).toHaveValue('登山')
   expect(localStorage.getItem('questboard-annual-v1')).toBeNull()
+})
+
+test('認証中にアカウントが変わったら両方への保存を止め、下書きと保存先を表示する', async () => {
+  const finish = vi.fn()
+  render(<GoalOnboarding onFinish={finish}/>)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{value:'旅行'}})
+  fireEvent.click(screen.getByText('次へ'))
+  fireEvent.click(screen.getByText('次へ進む'))
+  vi.mocked(signInWithPopup).mockImplementationOnce(async () => {
+    Object.assign(auth,{currentUser:{uid:'bob',email:'bob@example.test'}})
+    return {user:{uid:'alice'}} as never
+  })
+  fireEvent.click(screen.getByRole('button',{name:/Google/}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('保存先を確認')
+  expect(screen.getByText('bob@example.test')).toBeVisible()
+  expect(finish).not.toHaveBeenCalled()
+  for (const uid of ['alice','bob']) {
+    expect(localStorage.getItem('questboard-annual-pending:'+JSON.stringify(uid))).toBeNull()
+  }
+  expect(localStorage.getItem('questboard-welcome-draft')).toContain('旅行')
+  fireEvent.click(screen.getByText('年間ボードに追加する'))
+  expect(finish).toHaveBeenCalledOnce()
+  expect(localStorage.getItem('questboard-annual-pending:"bob"')).toContain('旅行')
+  expect(localStorage.getItem('questboard-welcome-draft')).toBeNull()
+})
+
+test.each([
+  ['auth/network-request-failed','接続が戻ったら'],
+  ['auth/popup-blocked','ポップアップを許可'],
+])('認証失敗 %s で復旧方法を示し、再読み込みしても目標を復元する',async (code,message)=>{
+  const finish = vi.fn()
+  const view = render(<GoalOnboarding onFinish={finish}/>)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{value:'写真集を作る'}})
+  fireEvent.click(screen.getByText('次へ'))
+  fireEvent.click(screen.getByText('次へ進む'))
+  vi.mocked(signInWithPopup).mockRejectedValueOnce({code})
+  fireEvent.click(screen.getByRole('button',{name:/Google/}))
+  expect(await screen.findByRole('alert')).toHaveTextContent(message)
+  expect(finish).not.toHaveBeenCalled()
+  view.unmount()
+  render(<GoalOnboarding onFinish={finish}/>)
+  expect(screen.getByText('写真集を作る')).toBeVisible()
+  expect(screen.getByRole('button',{name:/Google/})).toBeEnabled()
 })

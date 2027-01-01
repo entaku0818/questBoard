@@ -18,6 +18,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const account = auth.currentUser
   const goals = draft.titles.map(title => title.trim()).filter(Boolean)
 
   function change(next: Draft) {
@@ -43,12 +44,23 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
     setError('')
     let uid: string
     try {
-      if (!auth.currentUser) await signInWithPopup(auth, googleProvider)
-      if (!auth.currentUser?.uid) throw new Error('No active account')
-      uid = auth.currentUser.uid
-    } catch {
+      const selected = account ?? (await signInWithPopup(auth, googleProvider)).user
+      if (!selected?.uid || selected.uid !== auth.currentUser?.uid) {
+        setBusy(false)
+        setError('ログイン状態が変わりました。保存先を確認してから、もう一度お試しください。')
+        return
+      }
+      uid = selected.uid
+    } catch (cause) {
       setBusy(false)
-      setError('ログインが完了しませんでした。目標は残っています。もう一度お試しください。')
+      const code = (cause as {code?:string} | null)?.code
+      if (code === 'auth/popup-blocked') {
+        setError('このサイトのポップアップを許可してから、もう一度ログインしてください。')
+      } else if (code === 'auth/network-request-failed') {
+        setError('通信できませんでした。接続が戻ったら、もう一度ログインしてください。')
+      } else {
+        setError('ログインが完了しませんでした。目標は残っています。もう一度お試しください。')
+      }
       return
     }
     try {
@@ -81,9 +93,9 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
     </> : step === 3 ? <>
       <h2>{draft.year}年の目標を保存</h2>
       <ul>{goals.map((title,i) => <li key={i}>{title}</li>)}</ul>
-      <p>{auth.currentUser ? '年間ボードに追加して、他の端末にも同期します。' : 'Googleでログインして、年間ボードに目標を保存しましょう。目標・感想・写真と人生リストが他の端末にも同期されます。'}</p>
+      <p>{account ? <><b style={{overflowWrap:'anywhere'}}>{account.email || account.displayName || 'ログイン中のアカウント'}</b> の年間ボードに追加して、他の端末にも同期します。</> : 'Googleでログインして、年間ボードに目標を保存しましょう。目標・感想・写真と人生リストが他の端末にも同期されます。'}</p>
       <button className="primary" disabled={busy} onClick={finish}>
-        {busy ? '処理中…' : auth.currentUser ? '年間ボードに追加する' : 'Googleでログインして保存'}
+        {busy ? '処理中…' : account ? '年間ボードに追加する' : 'Googleでログインして保存'}
       </button>
       <button disabled={busy} onClick={() => review(false)}>シェア画面に戻る</button>
     </> : <>
