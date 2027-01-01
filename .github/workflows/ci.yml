@@ -34,5 +34,33 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
-      - name: Test
-        run: npm test
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Test with isolated Firestore
+        timeout-minutes: 6
+        shell: bash
+        env:
+          FIRESTORE_EMULATOR_HOST: 127.0.0.1:18732
+        run: |
+          set -euo pipefail
+          jar="$RUNNER_TEMP/cloud-firestore-emulator-v1.19.8.jar"
+          log="$RUNNER_TEMP/questboard-firestore.log"
+          curl --fail --silent --show-error --retry 3 --max-time 60 \
+            "https://storage.googleapis.com/firebase-preview-drop/emulator/${jar##*/}" -o "$jar"
+          echo "9d43599ed6151199e8d604dc87fac51218e49e5f3a48519b1ae560bbe5e3382d  $jar" | shasum -a 256 -c -
+          java -jar "$jar" --host 127.0.0.1 --port 18732 --project_id demo-questboard \
+            --rules ../firestore.rules >"$log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for attempt in {1..45}; do
+            if ! kill -0 "$pid"; then cat "$log"; exit 1; fi
+            if curl --silent --fail --max-time 1 "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null; then
+              npm test
+              exit 0
+            fi
+            sleep 1
+          done
+          cat "$log"
+          exit 1

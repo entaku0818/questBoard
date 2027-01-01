@@ -47,6 +47,10 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     await setDoc(doc(clients[0],goalPath),goal)
     await expect(getDoc(doc(clients[2],key))).rejects.toMatchObject({code:'permission-denied'})
     await expect(getDoc(doc(clients[2],goalPath))).rejects.toMatchObject({code:'permission-denied'})
+    await expect(updateDoc(doc(clients[2],key),{bucketList:[]})).rejects.toMatchObject({code:'permission-denied'})
+    await expect(updateDoc(doc(clients[2],goalPath),{title:'変更'})).rejects.toMatchObject({code:'permission-denied'})
+    expect((await getDoc(doc(clients[1],goalPath))).data()).toMatchObject(goal)
+    expect((await getDoc(doc(clients[1],key))).data()?.bucketList[0].notes).toBe('非公開')
     const guestKey = 'questboard-annual-v1'
     const guestGoal = {id:'guest',year,month:1,title:'端末の旅行',photo:'guest-photo',note:'guest-note'}
     localStorage.setItem(guestKey,JSON.stringify([guestGoal]))

@@ -39,7 +39,7 @@ Web は公開済み。新規ユーザーへの告知拡大は、下記 P0 の実
 ## 検証記録
 
 - Web dfd1285 で本番ビルド成功。lint はエラー0件、警告21件（同時編集対応後は19件）。[GitHub Actions](https://github.com/entaku0818/questBoard/actions/runs/53107424396)。
-- Firestoreエミュレータ v1.19.8 にルートの firestore.rules を読み込ませ、web で `FIRESTORE_EMULATOR_HOST=127.0.0.1:18732 npm test` を実行。一覧の競合テスト追加後に75件成功。通常のCIではエミュレータ用の1件をスキップ。
+- Firestoreエミュレータ v1.19.8 にルートの firestore.rules を読み込ませ、web で `FIRESTORE_EMULATOR_HOST=127.0.0.1:18732 npm test` を実行。一覧の競合テスト追加後に75件成功。当時のCIではエミュレータ用の1件をスキップ。
 - エミュレータでは同じUIDの別クライアントで年間目標の達成・取り消しを確認。別UIDの読み取り拒否、共有項目の限定と共有停止も確認。書き込み拒否時の下書き維持はモックで検証。運用データの変更や本番アカウントの切り替えは実施していない。
 - Xcode 27.1、iPhone 18 Pro Simulator。QuestBoardTests.roundTrip は空データ・書き戻し・破損データの読み込み拒否を確認。QuestBoardUITests.testAddCompleteAndReopen は専用テスト領域で追加、達成、再起動、達成取り消しを確認。加えて testDraftSurvivesRelaunchAndClearsOnSave で入力中に終了し、再起動して新規画面でタイトル・メモを復元、登録後に消去されることを確認。さらに複数行の属性・IDと空行を含む2件の登録を検証し、検索対象外の位置保持と並べ替え後の再起動も含め計6件成功。クリップボードからの貼り付けそのものは未確認。iOS・macOS の Release は CODE_SIGNING_ALLOWED=NO でビルド成功。
 
@@ -85,3 +85,7 @@ xcodebuild test -project questBoard.xcodeproj -scheme questBoard \
 
 - Android 15のPixel 7エミュレータのWebViewで、ソフトキーボード表示、2行入力、回転後の下書きとテーマの復元を確認。Chromeの初回規約への同意は行わず、Chrome固有の動作と物理端末は未確認。
 - Pixelの[修正前](screenshots/release-2027-01-01/android-before.png)は画像シェアの末尾が折り返され、次のステップが画面外。[修正後](screenshots/release-2027-01-01/android-share.png)はシェア操作と進む・編集ボタンが同時に収まる。アプリ再起動後も2件が残り、共有をスキップして[ログイン案内](screenshots/release-2027-01-01/android-login.png)まで進めた。外部共有とログインは行っていない。Webの通常テスト86件成功（エミュレータ用1件は対象外）、[CI](https://github.com/entaku0818/questBoard/actions/runs/53111468568)とVercel成功。
+
+### 同期テストの継続実行
+
+GitHub Actions の Web ジョブは、リポジトリの firestore.rules とローカル専用の demo-questboard を使って全件実行する。エミュレータを起動できない場合も失敗扱い。別ユーザーによる人生リストと年間目標への書き込み拒否、拒否後の元データも確認する。CIのテスト手順を手元で再現して87件成功。通常のローカル実行は FIRESTORE_EMULATOR_HOST 未指定時に統合テスト1件をスキップする。本番のルール配布やVercelの公開条件は変更していない。
