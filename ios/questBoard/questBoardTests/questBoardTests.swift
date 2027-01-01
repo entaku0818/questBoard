@@ -1,17 +1,18 @@
-//
-//  questBoardTests.swift
-//  questBoardTests
-//
-//  Created by 遠藤拓弥 on 2026/06/10.
-//
-
+import Foundation
 import Testing
 @testable import questBoard
 
-struct questBoardTests {
-
-    @Test func example() async throws {
-        // Write your test here and use APIs like `#expect(...)` to check expected conditions.
+struct QuestBoardTests {
+    @Test @MainActor func roundTrip() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let store = LifeStore(file: dir.appending(path: "goals.json"))
+        #expect(try store.load().isEmpty)
+        var goal = BucketItem(title: "旅行", notes: "京都", actions: [BucketAction(text: "予約")])
+        goal.beforeCheck = "進行中"
+        try store.save([goal])
+        #expect(try store.load() == [goal])
+        try Data("invalid".utf8).write(to: store.file)
+        #expect(throws: DecodingError.self) { try store.load() }
     }
-
 }

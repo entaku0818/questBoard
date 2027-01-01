@@ -48,6 +48,8 @@ struct BucketItem: Codable, Identifiable, Hashable {
     var status: String     // BucketStatus のrawValue
     var createdAt: String
     var actions: [BucketAction]?
+    var beforeCheck: String?
+    var beforeAnnual: String?
 
     init(id: String = UUID().uuidString,
          title: String,

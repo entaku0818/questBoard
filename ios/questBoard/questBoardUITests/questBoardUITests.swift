@@ -1,41 +1,26 @@
-//
-//  questBoardUITests.swift
-//  questBoardUITests
-//
-//  Created by 遠藤拓弥 on 2026/06/10.
-//
-
 import XCTest
 
-final class questBoardUITests: XCTestCase {
-
-    override func setUpWithError() throws {
-        // Put setup code here. This method is called before the invocation of each test method in the class.
-
-        // In UI tests it is usually best to stop immediately when a failure occurs.
+final class QuestBoardUITests: XCTestCase {
+    @MainActor func testAddCompleteAndReopen() throws {
         continueAfterFailure = false
-
-        // In UI tests it’s important to set the initial state - such as interface orientation - required for your tests before they run. The setUp method is a good place to do this.
-    }
-
-    override func tearDownWithError() throws {
-        // Put teardown code here. This method is called after the invocation of each test method in the class.
-    }
-
-    @MainActor
-    func testExample() throws {
-        // UI tests must launch the application that they test.
         let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
         app.launch()
-
-        // Use XCTAssert and related functions to verify your tests produce the correct results.
-    }
-
-    @MainActor
-    func testLaunchPerformance() throws {
-        // This measures how long it takes to launch your application.
-        measure(metrics: [XCTApplicationLaunchMetric()]) {
-            XCUIApplication().launch()
-        }
+        let title = "Goal" + String(UUID().uuidString.prefix(6))
+        app.buttons["addGoal"].tap()
+        let field = app.descendants(matching: .any)["goalTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
+        field.typeText(title)
+        app.buttons["saveGoal"].tap()
+        let check = app.buttons[title + "を達成"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        check.tap()
+        app.terminate()
+        app.launch()
+        let undo = app.buttons[title + "の達成を取り消す"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
     }
 }
