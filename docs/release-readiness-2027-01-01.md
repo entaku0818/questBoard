@@ -52,3 +52,8 @@ iPhone 18 Pro シミュレータのSafariで本番URLを表示。初期テーマ
 [iOS達成シェアのプレビュー](screenshots/release-2027-01-01/achievement.png) はテスト用の目標名で撮影。画像サイズとシェアボタンの表示、閉じる操作、取り消し後に共有ボタンが消えることを確認。外部サービスには送信していない。
 
 [iOS使い方ガイド](screenshots/release-2027-01-01/guide.png) から初回登録し、登録後に再表示して閉じる操作をシミュレータで確認。
+
+### iOSの同期準備
+
+- 2027-01-01 に `firebase apps:list IOS --project questboard-entaku` で登録0件を確認。XcodeのBundle IDは `com.entaku.questBoard`。本番アプリの登録・プロバイダ設定は未変更。
+- Web互換データの読み込みは、任意項目の欠落を補完し、ID欠落・重複・不正な配列を読み込みエラーとして処理する。端末内のタイトル未入力の下書きも復元可能。webCompatibility を含む単体テスト5件成功。これはWebとの実通信の検証を含まない。

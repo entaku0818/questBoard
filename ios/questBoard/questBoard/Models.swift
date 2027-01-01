@@ -31,7 +31,11 @@ struct UserData: Codable {
     // Firestore側でフィールド欠落があっても落ちないようデフォルトで補完
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        bucketList = (try? c.decode([BucketItem].self, forKey: .bucketList)) ?? []
+        // A malformed cloud record must never be treated as an empty list.
+        bucketList = c.contains(.bucketList) ? try c.decode([BucketItem].self, forKey: .bucketList) : []
+        guard Set(bucketList.map(\.id)).count == bucketList.count else {
+            throw DecodingError.dataCorruptedError(forKey: .bucketList, in: c, debugDescription: "Duplicate goal ID")
+        }
         pyramid = (try? c.decode(PyramidData.self, forKey: .pyramid)) ?? .init()
         updatedAt = (try? c.decode(Double.self, forKey: .updatedAt)) ?? 0
     }
@@ -50,6 +54,23 @@ struct BucketItem: Codable, Identifiable, Hashable {
     var actions: [BucketAction]?
     var beforeCheck: String?
     var beforeAnnual: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        guard !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Missing goal identity"))
+        }
+        category = try c.decodeIfPresent(String.self, forKey: .category) ?? BucketCategory.other.rawValue
+        deadline = try c.decodeIfPresent(String.self, forKey: .deadline) ?? ""
+        notes = try c.decodeIfPresent(String.self, forKey: .notes) ?? ""
+        status = try c.decodeIfPresent(String.self, forKey: .status) ?? BucketStatus.notStarted.rawValue
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        actions = try c.decodeIfPresent([BucketAction].self, forKey: .actions)
+        beforeCheck = try c.decodeIfPresent(String.self, forKey: .beforeCheck)
+        beforeAnnual = try c.decodeIfPresent(String.self, forKey: .beforeAnnual)
+    }
 
     init(id: String = UUID().uuidString,
          title: String,

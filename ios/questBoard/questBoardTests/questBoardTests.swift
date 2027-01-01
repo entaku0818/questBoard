@@ -45,3 +45,23 @@ struct QuestBoardTests {
         #expect(throws: DecodingError.self) { try store.load() }
     }
 }
+
+extension QuestBoardTests {
+    @Test @MainActor func webCompatibility() throws {
+        let decoder = JSONDecoder()
+        func read(_ json: String) throws -> [BucketItem] {
+            try decoder.decode(UserData.self, from: Data(json.utf8)).bucketList
+        }
+        #expect(try read("{}").isEmpty)
+        let legacy = try read(#"{"bucketList":[{"id":"a","title":"旅","beforeCheck":"進行中","status":"完了"},{"id":"b","title":"走る","deadline":null}]}"#)
+        #expect(legacy.count == 2)
+        #expect(legacy.first?.beforeCheck == "進行中")
+        #expect(legacy.last?.notes == "")
+        #expect(legacy.last?.status == "未着手")
+        #expect(throws: DecodingError.self) { try read(#"{"bucketList":[{"id":"a","title":"旅"},{"title":"壊れた行"}]}"#) }
+        #expect(throws: DecodingError.self) { try read(#"{"bucketList":[{"id":"a","title":"旅"},{"id":"a","title":"散歩"}]}"#) }
+        #expect(throws: DecodingError.self) { try read(#"{"bucketList":null}"#) }
+        let draft = GoalDraft(item: BucketItem(title: "", notes: "メモから入力"), actionText: "", originalStatus: "未着手")
+        #expect(try decoder.decode(GoalDraft.self, from: JSONEncoder().encode(draft)) == draft)
+    }
+}
