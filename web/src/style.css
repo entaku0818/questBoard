@@ -2516,3 +2516,11 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .life-share label { display:flex; gap:10px; align-items:center; min-height:44px; overflow-wrap:anywhere; }
 .life-share input[readonly] { width:100%; font-size:16px; padding:10px; min-width:0; }
 .life-share input[type=checkbox] { accent-color:var(--accent); width:20px; height:20px; flex:none; }
+
+/* Keep the year heading on one line in the narrower column on landscape phones. */
+.welcome-intro .welcome-steps { container-type:inline-size; }
+.welcome-intro .welcome-steps h2 { font-size:clamp(18px,7cqi,30px); text-wrap:balance; }
+@media (orientation:landscape) and (max-height:540px) {
+  .app.board-app .welcome-intro { margin-top:16px; }
+  .welcome-intro .welcome-steps, .welcome-intro form { gap:10px; }
+}
