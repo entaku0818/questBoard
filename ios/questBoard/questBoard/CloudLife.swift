@@ -187,9 +187,13 @@ struct CloudLife: View {
 
     private func write(_ uid: String, toggle: BucketItem?) async throws {
         guard Auth.auth().currentUser?.uid == uid else { throw Failure.invalid }
-        let db = Firestore.firestore()
-        let ref = db.collection("users").document(uid)
         let add = local.filter { feed.selected.contains($0.id) }
+        try await Self.commit(db: Firestore.firestore(), uid: uid, toggle: toggle, add: add)
+        if toggle == nil { feed.selected.subtract(add.map(\.id)) }
+    }
+
+    static func commit(db: Firestore, uid: String, toggle: BucketItem?, add: [BucketItem]) async throws {
+        let ref = db.collection("users").document(uid)
         _ = try await db.runTransaction { tx, error in
             do {
                 let data = try tx.getDocument(ref).data() ?? [:]
@@ -199,7 +203,6 @@ struct CloudLife: View {
             } catch let failure { error?.pointee = failure as NSError }
             return nil
         }
-        if toggle == nil { feed.selected.subtract(add.map(\.id)) }
     }
 }
 #endif

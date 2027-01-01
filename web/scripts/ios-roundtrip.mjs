@@ -1,0 +1,59 @@
+import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { initializeApp, deleteApp } from 'firebase/app'
+import { connectAuthEmulator, getAuth, createUserWithEmailAndPassword } from 'firebase/auth'
+import { connectFirestoreEmulator, getFirestore, doc, setDoc, getDocFromServer, onSnapshot, updateDoc, terminate } from 'firebase/firestore'
+
+assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:19099')
+assert.equal(process.env.FIRESTORE_EMULATOR_HOST, '127.0.0.1:18732')
+const app = initializeApp({projectId:'demo-questboard', apiKey:'demo-key'})
+const auth = getAuth(app)
+connectAuthEmulator(auth, 'http://127.0.0.1:19099', {disableWarnings:true})
+const db = getFirestore(app)
+connectFirestoreEmulator(db, '127.0.0.1', 18732)
+const seed = crypto.randomUUID()
+const server = createServer((req, res) => {
+  if (req.url !== '/questboard-test') return res.writeHead(404).end()
+  res.setHeader('Cache-Control','no-store')
+  res.end(seed)
+})
+let stop
+try {
+  const {user} = await createUserWithEmailAndPassword(auth, seed+'@example.test', seed)
+  const ref = doc(db, 'users', user.uid)
+  const first = {id:'web',title:'読書',status:'進行中',notes:'感想',webOnly:'保持'}
+  const second = {id:'other',title:'旅行',status:'未着手'}
+  await setDoc(ref,{bucketList:[first,second],profile:'保持'})
+  let observed = false
+  let failure
+  stop = onSnapshot(ref, snapshot => {
+    if (observed || snapshot.metadata.hasPendingWrites) return
+    const rows = snapshot.data()?.bucketList
+    if (rows?.[0]?.status !== '完了') return
+    observed = true
+    try {
+      assert.deepEqual(rows,[{...first,status:'完了',beforeCheck:'進行中'},second])
+      updateDoc(ref,{bucketList:[{...rows[0],title:'読書会'},second]}).catch(error=>{ failure=error })
+    } catch (error) { failure=error }
+  }, error=>{ failure=error })
+  server.listen(18733,'127.0.0.1')
+  await once(server,'listening')
+  const child = spawn('xcodebuild',process.argv.slice(2),{stdio:'inherit'})
+  const [code] = await once(child,'exit')
+  if (failure) throw failure
+  assert.equal(code,0)
+  assert.equal(observed,true,'No iOS update reached the Web client')
+  const final = (await getDocFromServer(ref)).data()
+  assert.equal(final.profile,'保持')
+  assert.deepEqual(final.bucketList.slice(0,2),[{...first,title:'読書会'},second])
+  assert.equal(final.bucketList.length,3)
+  assert.equal(final.bucketList[2].title,'散歩')
+  console.log('Web → iOS → Web round trip passed')
+} finally {
+  stop?.()
+  server.close()
+  await terminate(db)
+  await deleteApp(app)
+}

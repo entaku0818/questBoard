@@ -1,0 +1,60 @@
+#if os(iOS) && targetEnvironment(simulator)
+import XCTest
+import FirebaseCore
+import FirebaseAuth
+import FirebaseFirestore
+@testable import questBoard
+
+final class CloudEmulatorTests: XCTestCase {
+    @MainActor func testWebRoundTrip() async throws {
+        let url = URL(string: "http://127.0.0.1:18733/questboard-test")!
+        guard let (data, _) = try? await URLSession.shared.data(from: url),
+              let seed = String(data: data, encoding: .utf8), UUID(uuidString: seed) != nil else {
+            throw XCTSkip("Run web/scripts/ios-roundtrip.mjs with the local Firebase emulators")
+        }
+        let options = FirebaseOptions(googleAppID: "1:123456789:ios:123456789abcdef0", gcmSenderID: "123456789")
+        options.projectID = "demo-questboard"
+        options.apiKey = "demo-key"
+        FirebaseApp.configure(name: seed, options: options)
+        let app = try XCTUnwrap(FirebaseApp.app(name: seed))
+        let auth = Auth.auth(app: app)
+        auth.useEmulator(withHost: "127.0.0.1", port: 19099)
+        let db = Firestore.firestore(app: app)
+        let settings = FirestoreSettings()
+        settings.host = "127.0.0.1:18732"
+        settings.isSSLEnabled = false
+        settings.cacheSettings = MemoryCacheSettings()
+        db.settings = settings
+        XCTAssertFalse(db.settings.isSSLEnabled)
+        let account = try await auth.signIn(withEmail: seed + "@example.test", password: seed)
+        defer { try? auth.signOut() }
+        let uid = account.user.uid
+        let ref = db.collection("users").document(uid)
+        let first = try await ref.getDocument(source: .server)
+        var feed = CloudFeed()
+        feed.receive(first.data() ?? [:], subscription: feed.subscription, cached: false, pending: false)
+        let item = try XCTUnwrap(feed.remote?.first)
+        XCTAssertEqual(item.title, "読書")
+        let updated = expectation(description: "Web edit reaches iOS")
+        let listener = ref.addSnapshotListener { snapshot, _ in
+            guard let snapshot, !snapshot.metadata.isFromCache, !snapshot.metadata.hasPendingWrites,
+                  let rows = snapshot.data()?["bucketList"] as? [[String: Any]],
+                  rows.first?["title"] as? String == "読書会",
+                  rows.first?["status"] as? String == "完了" else { return }
+            updated.fulfill()
+        }
+        defer { listener.remove() }
+        try await CloudLife.commit(db: db, uid: uid, toggle: item, add: [])
+        await fulfillment(of: [updated], timeout: 15)
+        let latest = try await ref.getDocument(source: .server)
+        feed.receive(latest.data() ?? [:], subscription: feed.subscription, cached: false, pending: false)
+        let changed = try XCTUnwrap(feed.remote?.first)
+        XCTAssertEqual(changed.title, "読書会")
+        XCTAssertEqual(changed.notes, "感想")
+        XCTAssertTrue(changed.isDone)
+        try await CloudLife.commit(db: db, uid: uid, toggle: changed, add: [])
+        let extra = BucketItem(id: "ios", title: "散歩")
+        try await CloudLife.commit(db: db, uid: uid, toggle: nil, add: [extra, extra])
+    }
+}
+#endif
