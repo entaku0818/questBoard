@@ -84,12 +84,20 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   }, [draft])
   const [editError, setEditError] = useState('')
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
+  const [pendingRecord,setPendingRecord] = useState<Goal>()
   function openRecord(goal:Goal) {
+    setPendingRecord(undefined)
     setEditError('')
     try {
       const saved = JSON.parse(localStorage.getItem(editKey(goal)) ?? 'null')
       if (saved?.id === goal.id && saved.year === goal.year) {
-        setDraft({...goal, ...saved, photo:saved.photo ?? undefined})
+        if (!goal.date && saved.date) {
+          // Editing a plan must never mark it complete.
+          setPendingRecord(saved)
+          setDraft({...goal, title:saved.title, month:saved.month ?? goal.month})
+        } else {
+          setDraft({...goal, ...saved, photo:saved.photo ?? undefined})
+        }
         return
       }
     } catch { /* Fall back to the original record. */ }
@@ -98,7 +106,8 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   function editRecord(goal:Goal) {
     setDraft(goal)
     try {
-      const {id,year,title,month,date,note,photo} = goal
+      const {id,year,title,month} = goal
+      const {date,note,photo} = pendingRecord ?? goal
       localStorage.setItem(editKey(goal), JSON.stringify({id,year,title,month,date,note,photo:photo ?? null}))
       setEditError('')
     } catch { setEditError('下書きを保存できません。ブラウザの空き容量をご確認ください。') }
@@ -208,9 +217,15 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const editor = draft && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={() => setDraft(undefined)}>
       <form onSubmit={e => {
         e.preventDefault()
-        if (draft.title.trim() && update({ ...draft, title: draft.title.trim() })) discardRecord(draft)
+        const title = draft.title.trim()
+        if (!title || !update({ ...draft, title })) return
+        if (pendingRecord) {
+          editRecord({...draft,title})
+          setDraft(undefined)
+        } else discardRecord(draft)
       }}>
         <h3>{draft.date !== undefined ? '達成の記録' : '予定を編集'}</h3>
+        {pendingRecord && <small>達成記録の下書きがあります。予定を保存しても未達成のままです。チェックボタンから記録を再開できます。</small>}
         <label>やりたいこと<input required maxLength={150} value={draft.title} onChange={e => editRecord({...draft,title:e.target.value})}/></label>
         {life && <label>予定月<select value={draft.month} onChange={e => editRecord({...draft,month:Number(e.target.value)})}>
           {months.map((m,i) => <option key={m} value={i}>{m}</option>)}
@@ -223,7 +238,9 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         </>}
         {editError ? <p role="alert">{editError}</p> : <small>閉じても下書きはこのブラウザに残ります。</small>}
         {message && <p role="alert">{message}</p>}
-        <button type="button" disabled={busy} onClick={() => discardRecord(draft)}>下書きを破棄</button>
+        <button type="button" disabled={busy} onClick={() => {
+          if (!pendingRecord || confirm('達成記録の下書きも破棄しますか？')) discardRecord(draft)
+        }}>下書きを破棄</button>
         <div>
           <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id))) discardRecord(draft) }}>削除</button>
           <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
