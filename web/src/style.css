@@ -2490,6 +2490,21 @@ html:has(.app.board-app), body:has(.app.board-app) {
 
 .overview .overview-actions { display:grid; justify-items:center; gap:4px; }
 .overview .overview-actions button { font-size:12px; padding:7px; color:var(--accent); }
-.overview .check { flex:none; width:36px; height:36px; }
-.overview .entry { padding-inline:4px; }
+.overview .check { flex:none; width:44px; height:44px; }
+.overview .entry { min-width:0; padding-inline:4px; line-height:1.55; }
 .annual dialog label select { display:block; width:100%; margin-top:6px; font-size:16px; }
+
+.overview-filters { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.overview-filters [role=group] { display:flex; padding:3px; background:var(--accent-bg); border-radius:14px; }
+.overview-filters button { flex:1; padding:10px 1px; min-height:42px; border:0; font-size:13px; }
+.overview-filters button[aria-pressed=false] { background:transparent; }
+.overview-count { display:flex; align-items:center; justify-content:space-between; min-height:52px; border-bottom:1px solid var(--border); }
+.overview-count small { margin:0; }
+.overview-count button { border:0; color:var(--accent); }
+@media (max-width: 720px) {
+  .overview-filters { grid-template-columns:1fr; }
+  .overview article { display:grid; grid-template-columns:44px minmax(0,1fr); gap:0 8px; padding:12px 0; }
+  .overview .overview-actions { grid-column:2; display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+  .overview .overview-actions button { min-height:40px; font-size:13px; padding:6px; border:0; }
+  .overview .entry { padding:4px 0; }
+}

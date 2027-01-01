@@ -15,6 +15,7 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
   const [failed,setFailed] = useState(false)
   const [year,setYear] = useState(new Date().getFullYear())
   const [query,setQuery] = useState('')
+  const [source,setSource] = useState('両ボード')
   const [filter,setFilter] = useState('すべて')
 
   const [draft,setDraft] = useState<Item>()
@@ -107,12 +108,15 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
   })
   life.forEach(item => rows.push({item}))
 
-  const keyword = query.trim().toLowerCase()
+  const normalize = (text:string) => text.normalize('NFKC').toLowerCase()
+  const keywords = normalize(query).trim().split(/\s+/)
+  const narrowed = query.trim() || source !== '両ボード' || filter !== 'すべて'
   const visible = rows.filter(({goal,item}) => {
     const done = goal ? !!goal.date : item?.status === '完了'
     if (filter === '達成済み' && !done || filter === '未達成' && done) return false
-    if (filter === '年間ボード' && !goal || filter === '人生リスト' && !item) return false
-    return [goal?.title,item?.title,item?.category].some(t => t?.toLowerCase().includes(keyword))
+    if (source === '年間ボード' && !goal || source === '人生リスト' && !item) return false
+    const text = normalize([goal?.title,item?.title,item?.category].join(' '))
+    return keywords.every(word => text.includes(word))
   })
 
   return <main className="annual overview">
@@ -126,12 +130,19 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
     <p>{year}年の年間ボードと、人生リストの全項目</p>
     <input type="search" aria-label="目標を検索" placeholder="目標名・カテゴリで検索"
       value={query} onChange={e => setQuery(e.target.value)}/>
-    <div className="months">{['すべて','未達成','達成済み','年間ボード','人生リスト'].map(label =>
-      <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>
+    <div className="overview-filters">
+      <div role="group" aria-label="ボード">{['両ボード','年間ボード','人生リスト'].map(label =>
+        <button key={label} aria-pressed={source === label} onClick={() => setSource(label)}>{label}</button>)}</div>
+      <div role="group" aria-label="達成状況">{['すべて','未達成','達成済み'].map(label =>
+        <button key={label} aria-pressed={filter === label} onClick={() => setFilter(label)}>{label}</button>)}</div>
+    </div>
     {failed ? <p role="alert">人生リストを読み込めませんでした。年間ボードのみ表示しています。</p>
       : !items && <p role="status">人生リストを読み込み中…</p>}
     {error && !draft && <p role="alert">{error}</p>}
-    <p aria-live="polite">{visible.length} / {rows.length} 件</p>
+    <div className="overview-count">
+      <small aria-live="polite">{rows.length}件中 {visible.length}件を表示</small>
+      {narrowed && <button onClick={() => { setQuery(''); setSource('両ボード'); setFilter('すべて') }}>条件をクリア</button>}
+    </div>
     {visible.map(({goal,item}) => {
       const status = goal ? (goal.date ? '達成済み' : '未達成') : item?.status
       const details = [
@@ -153,7 +164,7 @@ export default function GoalOverview({ annual, uid, edit, toggle }: {
         </button>
         <div className="overview-actions">
         <span data-done={status === '完了' || status === '達成済み'}>{status}</span>
-        <button disabled={busy} onClick={() => goal ? edit?.(goal) : open(item!)}>編集</button>
+        <button disabled={busy} onClick={() => goal ? edit?.(goal) : open(item!)}>{goal && item ? '年間を編集' : '編集'}</button>
         {goal && item && <button disabled={busy} onClick={() => open(item)}>人生リストを編集</button>}
         </div>
       </article>
