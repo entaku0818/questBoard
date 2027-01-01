@@ -22,10 +22,24 @@ struct questBoardApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                #if os(iOS)
-                .onOpenURL { _ = GIDSignIn.sharedInstance.handle($0) }
-                #endif
+            #if DEBUG && os(iOS)
+            if ProcessInfo.processInfo.arguments.contains("-QuestUITest"),
+               let raw = ProcessInfo.processInfo.environment["QUEST_ANNUAL"],
+               let records = try? JSONDecoder().decode([AnnualGoal].self, from: Data(raw.utf8)) {
+                NavigationStack { AnnualBoard(uid: "", previewGoals: records) }
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        ContentView()
+            #if os(iOS)
+            .onOpenURL { _ = GIDSignIn.sharedInstance.handle($0) }
+            #endif
     }
 }

@@ -58,6 +58,9 @@ struct CloudLife: View {
                             } catch { message = "ログアウトできませんでした。" }
                         }
                     }
+                    NavigationLink {
+                        AnnualBoard(uid: user.uid)
+                    } label: { Label("年間ボード", systemImage: "calendar") }
                     if !feed.connection.isEmpty { Text(feed.connection).font(.footnote).foregroundStyle(.secondary) }
                     if let remote = feed.remote {
                         Section("Web版の目標") {
@@ -91,14 +94,14 @@ struct CloudLife: View {
                     }
                     Button("再接続") { listen(user.uid) }
                 } else {
-                    Text("Web版と同じGoogleアカウントで、人生リストの確認と達成チェックができます。この端末の目標は自動で送信されません。")
+                    Text("Web版と同じGoogleアカウントで、年間ボードの確認・予定月の変更や、人生リストの達成チェックができます。この端末の目標は自動で送信されません。")
                     Button("Googleでログイン") { perform { try await login() } }
                 }
                 if busy { ProgressView("通信中…") }
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
             }
             .disabled(busy)
-            .navigationTitle("Web版の人生リスト")
+            .navigationTitle("Web版と連携")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("閉じる") { dismiss() } }
             .onAppear { if let user { listen(user.uid) } }

@@ -30,6 +30,17 @@ final class CloudEmulatorTests: XCTestCase {
         defer { try? auth.signOut() }
         let uid = account.user.uid
         let ref = db.collection("users").document(uid)
+        let annual = try await ref.collection("annual").whereField("year", isEqualTo: 2027).getDocuments(source: .server)
+        let doc = try XCTUnwrap(annual.documents.first)
+        let goal = try AnnualGoal.decode(doc.data(), key: doc.documentID)
+        XCTAssertTrue(goal.done)
+        XCTAssertEqual(goal.note, "感想")
+        XCTAssertEqual(goal.month, 3)
+        try await goal.move(to: 5, db: db, uid: uid)
+        do {
+            try await goal.move(to: 6, db: db, uid: uid)
+            XCTFail("Stale update should be rejected")
+        } catch { }
         let first = try await ref.getDocument(source: .server)
         var feed = CloudFeed()
         feed.receive(first.data() ?? [:], subscription: feed.subscription, cached: false, pending: false)

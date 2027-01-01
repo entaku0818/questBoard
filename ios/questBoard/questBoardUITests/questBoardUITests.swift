@@ -1,6 +1,28 @@
 import XCTest
 
 final class QuestBoardUITests: XCTestCase {
+    @MainActor func testAnnualReview() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        app.launchEnvironment["QUEST_ANNUAL"] = """
+        [{"id":"a","year":\(year),"month":1,"title":"島で星を眺める","date":"\(year)-01-01","note":"流れ星が見えた"},
+         {"id":"b","year":\(year),"month":3,"title":"初めての陶芸"}]
+        """
+        app.launch()
+        XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["流れ星が見えた"].exists)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Annual"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["翌年"].tap()
+        XCTAssertTrue(app.staticTexts["この年の目標はありません"].waitForExistence(timeout: 5))
+        app.buttons["前年"].tap()
+        XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testMultipleGoals() {
         continueAfterFailure = false
         let app = XCUIApplication()

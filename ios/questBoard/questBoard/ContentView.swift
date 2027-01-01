@@ -96,7 +96,7 @@ struct ContentView: View {
                         #if os(iOS)
                         if CloudLife.available {
                             Button { cloud = true } label: {
-                                Label("Web版の人生リスト", systemImage: "icloud")
+                                Label("年間ボード・Web版の人生リスト", systemImage: "icloud")
                             }.buttonStyle(.bordered).disabled(!loaded)
                         }
                         #endif

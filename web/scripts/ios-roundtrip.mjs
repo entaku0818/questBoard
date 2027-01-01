@@ -26,6 +26,9 @@ try {
   const first = {id:'web',title:'読書',status:'進行中',notes:'感想',webOnly:'保持'}
   const second = {id:'other',title:'旅行',status:'未着手'}
   await setDoc(ref,{bucketList:[first,second],profile:'保持'})
+  const annual = doc(ref,'annual','2027-life-web')
+  const record = {id:'life-web',title:'読書',year:2027,month:3,bucketId:'web',date:'2027-04-20',note:'感想',photo:'data:image/jpeg;base64,YQ==',position:4}
+  await setDoc(annual,record)
   let observed = false
   let failure
   stop = onSnapshot(ref, snapshot => {
@@ -50,6 +53,7 @@ try {
   assert.deepEqual(final.bucketList.slice(0,2),[{...first,title:'読書会'},second])
   assert.equal(final.bucketList.length,3)
   assert.equal(final.bucketList[2].title,'散歩')
+  assert.deepEqual((await getDocFromServer(annual)).data(),{...record,month:5})
   console.log('Web → iOS → Web round trip passed')
 } finally {
   stop?.()
