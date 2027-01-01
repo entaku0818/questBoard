@@ -58,6 +58,7 @@ struct ContentView: View {
     @State private var items: [BucketItem] = []
     @State private var editing: BucketItem?
     @State private var deleting: BucketItem?
+    @State private var sorting = false
     @State private var query = ""
     @State private var loaded = false
     @State private var error = false
@@ -123,8 +124,18 @@ struct ContentView: View {
             .navigationTitle("人生リスト")
             .searchable(text: $query, prompt: "目標名・カテゴリで検索")
             .toolbar {
+                if filtered.count > 1 {
+                    Button { sorting = true } label: { Label("並べ替え", systemImage: "arrow.up.arrow.down") }
+                        .accessibilityIdentifier("sortGoals")
+                }
                 Button(action: add) { Label("追加", systemImage: "plus") }
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
+            }
+            .sheet(isPresented: $sorting) {
+                GoalSorter(order: filtered) { order in
+                    guard let next = items.reorderingVisible(order) else { return false }
+                    return persist(next)
+                }
             }
             .sheet(item: $editing) { item in
                 GoalEditor(original: item, draftID: items.contains { $0.id == item.id } ? item.id : nil, save: commit)
@@ -174,6 +185,53 @@ struct ContentView: View {
     private func persist(_ next: [BucketItem]) -> Bool {
         do { try store.save(next); items = next; return true }
         catch { return false }
+    }
+}
+
+extension Array where Element == BucketItem {
+    func reorderingVisible(_ visible: [BucketItem]) -> [BucketItem]? {
+        let ids = Set(visible.map(\.id))
+        guard ids.count == visible.count, filter({ ids.contains($0.id) }).count == visible.count else { return nil }
+        var iterator = visible.makeIterator()
+        return map { ids.contains($0.id) ? iterator.next()! : $0 }
+    }
+}
+
+private struct GoalSorter: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var order: [BucketItem]
+    let save: ([BucketItem]) -> Bool
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(Array(order.enumerated()), id: \.element.id) { index, goal in
+                    HStack {
+                        Text(goal.title).frame(maxWidth: .infinity, alignment: .leading)
+                        Button { order.swapAt(index, index - 1) } label: {
+                            Image(systemName: "arrow.up").frame(width: 44, height: 44)
+                        }.accessibilityLabel(goal.title + "を上へ").disabled(index == 0)
+                        Button { order.swapAt(index, index + 1) } label: {
+                            Image(systemName: "arrow.down").frame(width: 44, height: 44)
+                        }.accessibilityLabel(goal.title + "を下へ").disabled(index == order.count - 1)
+                    }.buttonStyle(.borderless)
+                }.onMove { offsets, destination in order.move(fromOffsets: offsets, toOffset: destination) }
+            }
+            .navigationTitle("並べ替え")
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("キャンセル") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        if save(order) { dismiss() } else { failed = true }
+                    }.accessibilityIdentifier("saveOrder")
+                }
+            }
+            .alert("順番を保存できませんでした", isPresented: $failed) { Button("閉じる") {} }
+        }
+        #if os(macOS)
+        .frame(width: 460, height: 560)
+        #endif
     }
 }
 

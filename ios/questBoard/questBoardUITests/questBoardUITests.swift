@@ -16,6 +16,15 @@ final class QuestBoardUITests: XCTestCase {
         app.buttons["saveGoal"].tap()
         XCTAssertTrue(app.buttons["Firstを達成"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Secondを達成"].exists)
+        app.buttons["sortGoals"].tap()
+        app.buttons["Secondを上へ"].tap()
+        app.buttons["saveOrder"].tap()
+        XCTAssertTrue(app.buttons["sortGoals"].waitForExistence(timeout: 5))
+        app.terminate()
+        app.launch()
+        let second = app.buttons["Secondを達成"]
+        XCTAssertTrue(second.waitForExistence(timeout: 6))
+        XCTAssertLessThan(second.frame.minY, app.buttons["Firstを達成"].frame.minY)
     }
 
     @MainActor func testDraftSurvivesRelaunchAndClearsOnSave() {

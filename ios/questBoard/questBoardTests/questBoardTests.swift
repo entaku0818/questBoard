@@ -3,6 +3,16 @@ import Testing
 @testable import questBoard
 
 struct QuestBoardTests {
+    @Test @MainActor func filteredSort() {
+        let a = BucketItem(title: "旅")
+        let b = BucketItem(title: "料理")
+        let c = BucketItem(title: "旅")
+        let rows = [a, b, c]
+        #expect(rows.reorderingVisible([c, a]) == [c, b, a])
+        #expect(rows.reorderingVisible([a, a]) == nil)
+        #expect(rows.reorderingVisible([BucketItem(title: "別")]) == nil)
+    }
+
     @Test @MainActor func multiLine() {
         let input = BucketItem(title: " 読書 \r\n　\n登山 ", category: "体験", deadline: "2027-09-01",
                                notes: "週末", actions: [BucketAction(text: "予約")])
