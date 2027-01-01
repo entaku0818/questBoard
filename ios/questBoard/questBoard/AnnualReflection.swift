@@ -56,6 +56,44 @@ nonisolated struct ReflectionDraft: Codable, Equatable {
         return "data:image/jpeg;base64," + jpeg.base64EncodedString()
     }
 
+    static func undo(_ goal: AnnualGoal, db: Firestore, uid: String) async throws {
+        guard goal.done else { return }
+        let user = db.collection("users").document(uid)
+        let annual = user.collection("annual")
+        let target = annual.document(goal.key)
+        var siblings: [DocumentReference] = []
+        if let id = goal.bucketId {
+            let linked = try await annual.whereField("bucketId", isEqualTo: id).getDocuments(source: .server)
+            siblings = linked.documents.filter { $0.documentID != goal.key }.map(\.reference)
+        }
+        let related = siblings
+        _ = try await db.runTransaction { tx, error in
+            do {
+                let current = try tx.getDocument(target)
+                let latest = try AnnualGoal.decode(current.data() ?? [:], key: current.documentID)
+                guard latest.bucketId == goal.bucketId, latest.title == goal.title,
+                      Record(latest) == Record(goal) else { throw CocoaError(.fileWriteFileExists) }
+                let stillDone = try related.contains { ref in
+                    guard let data = try tx.getDocument(ref).data() else { return false }
+                    let other = try AnnualGoal.decode(data, key: ref.documentID)
+                    return other.bucketId == goal.bucketId && other.done
+                }
+                if !stillDone, let id = goal.bucketId, let raw = try tx.getDocument(user).data()?["bucketList"] {
+                    guard var rows = raw as? [[String: Any]] else { throw CocoaError(.coderReadCorrupt) }
+                    if let index = rows.firstIndex(where: { $0["id"] as? String == id }),
+                       let previous = rows[index]["beforeAnnual"] as? String {
+                        if rows[index]["status"] as? String == "完了" { rows[index]["status"] = previous }
+                        rows[index].removeValue(forKey: "beforeAnnual")
+                        tx.updateData(["bucketList": rows, "updatedAt": Int64(Date().timeIntervalSince1970 * 1000)], forDocument: user)
+                    }
+                }
+                tx.updateData(["date": FieldValue.delete(), "note": FieldValue.delete(),
+                               "photo": FieldValue.delete()], forDocument: target)
+            } catch let failure { error?.pointee = failure as NSError }
+            return nil
+        }
+    }
+
     func submit(_ goal: AnnualGoal, db: Firestore, uid: String) async throws {
         guard let date = value.date, Self.formatter.date(from: date) != nil else { throw CocoaError(.coderInvalidValue) }
         let user = db.collection("users").document(uid)
@@ -99,6 +137,7 @@ struct AnnualReflection: View {
     @State private var ready = false
     @State private var unsaved = false
     @State private var discard = false
+    @State private var confirmUndo = false
     @State private var finished = false
     private var file: URL { ReflectionDraft.file(uid: uid, goal: goal) }
 
@@ -130,6 +169,15 @@ struct AnnualReflection: View {
                 if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
                 if draft.original != ReflectionDraft.Record(goal) && draft.value != ReflectionDraft.Record(goal) {
                     Text("別の端末で記録が変更されました。下書きを破棄すると最新の内容を確認できます。")
+                }
+                if goal.done && !preview {
+                    Button("達成を取り消す", role: .destructive) { confirmUndo = true }
+                        .disabled(busy || !ready)
+                        .confirmationDialog("達成を取り消しますか？", isPresented: $confirmUndo) {
+                            Button("記録を削除して未達成に戻す", role: .destructive) { undo() }
+                        } message: {
+                            Text("この年の達成日・感想・写真と、この端末の下書きを削除します。目標と予定月は残ります。")
+                        }
                 }
                 Button("下書きを破棄", role: .destructive) { discard = true }.disabled(busy)
             }
@@ -179,6 +227,29 @@ struct AnnualReflection: View {
                 }
             }
         }.interactiveDismissDisabled(busy || unsaved)
+    }
+
+    private func undo() {
+        guard !busy, !preview, Auth.auth().currentUser?.uid == uid else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await ReflectionDraft.undo(goal, db: Firestore.firestore(), uid: uid)
+                finished = true
+                if FileManager.default.fileExists(atPath: file.path) {
+                    do { try FileManager.default.removeItem(at: file) }
+                    catch {
+                        ready = false
+                        warning = "達成を取り消しました。端末の下書きが残っているので「下書きを破棄」を選んでください。"
+                        return
+                    }
+                }
+                dismiss()
+            } catch {
+                warning = "達成を取り消せませんでした。接続状態と最新の記録を確認してください。"
+            }
+        }
     }
 
     private func save() {

@@ -61,6 +61,8 @@ try {
   assert.deepEqual(final.bucketList.slice(0,2),[{...first,title:'読書会'},{...second,status:'完了',beforeAnnual:'未着手'}])
   assert.equal(final.bucketList.length,3)
   assert.equal(final.bucketList[2].title,'散歩')
+  assert.equal(final.bucketList[2].status,'未着手')
+  assert.equal(final.bucketList[2].beforeAnnual,undefined)
   assert.deepEqual((await getDocFromServer(annual)).data(),{...record,month:5})
   const saved = await getDocsFromServer(collection(ref,'annual'))
   const added = saved.docs.filter(d=>d.id!==annual.id && d.data().year===2027 && !d.data().bucketId).sort((a,b)=>a.id.localeCompare(b.id))
@@ -71,6 +73,9 @@ try {
     assert.equal(entry.id,'2027-'+entry.data().id)
   }
   const byId = Object.fromEntries(saved.docs.map(d=>[d.id,d.data()]))
+  for (const year of [2025,2026]) {
+    assert.deepEqual(byId[year+'-check'],{year,id:'check',month:8,title:'散歩',bucketId:'ios'})
+  }
   assert.deepEqual(byId['2026-carry'],carry)
   const {photo,...reflection} = byId['2027-carry']
   assert.match(photo,/^data:image\/jpeg;base64,\/9j\//)

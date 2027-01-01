@@ -77,6 +77,32 @@ final class CloudEmulatorTests: XCTestCase {
         try await CloudLife.commit(db: db, uid: uid, toggle: changed, add: [])
         let extra = BucketItem(id: "ios", title: "散歩")
         try await CloudLife.commit(db: db, uid: uid, toggle: nil, add: [extra, extra])
+        let linked = ref.collection("annual")
+        let old = linked.document("2025-check")
+        let new = linked.document("2026-check")
+        for (year, target) in [(2025,old), (2026,new)] {
+            try await target.setData(["year":year,"id":"check","month":8,"title":"散歩","bucketId":"ios"])
+            let goal = try AnnualGoal.decode(try await target.getDocument(source: .server).data() ?? [:], key: target.documentID)
+            var entry = ReflectionDraft(goal)
+            entry.value.date = "\(year)-08-30"
+            entry.value.photo = "original"
+            entry.value.note = "感想"
+            try await entry.submit(goal, db: db, uid: uid)
+        }
+        let older = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
+        let newer = try AnnualGoal.decode(try await new.getDocument(source: .server).data() ?? [:], key: new.documentID)
+        try await ReflectionDraft.undo(newer, db: db, uid: uid)
+        let stillDone = try await ref.getDocument(source: .server)
+        let rows = try XCTUnwrap(stillDone.data()?["bucketList"] as? [[String:Any]])
+        XCTAssertEqual(rows.last?["status"] as? String, "完了")
+        try await old.updateData(["photo":"updated"])
+        do {
+            try await ReflectionDraft.undo(older, db: db, uid: uid)
+            XCTFail("Undo removed a newer photo")
+        } catch { }
+        let updatedOld = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
+        XCTAssertEqual(updatedOld.photo, "updated")
+        try await ReflectionDraft.undo(updatedOld, db: db, uid: uid)
         let carried = try await ref.collection("annual").document("2027-carry").getDocument(source: .server)
         let trip = try AnnualGoal.decode(carried.data() ?? [:], key: carried.documentID)
         var reflection = ReflectionDraft(trip)
