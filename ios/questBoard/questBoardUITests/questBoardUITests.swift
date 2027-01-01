@@ -1,10 +1,28 @@
 import XCTest
 
 final class QuestBoardUITests: XCTestCase {
+    @MainActor func testMultipleGoals() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
+        app.launch()
+        app.buttons["addGoal"].tap()
+        let field = app.descendants(matching: .any)["goalTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        field.tap()
+        field.typeText("First\n\nSecond")
+        XCTAssertTrue(app.buttons["saveGoal"].label.contains("2"))
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.buttons["Firstを達成"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Secondを達成"].exists)
+    }
+
     @MainActor func testDraftSurvivesRelaunchAndClearsOnSave() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-QuestUITest"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
         app.launch()
         let title = "Draft" + String(UUID().uuidString.prefix(6))
         let field = app.descendants(matching: .any)["goalTitle"].firstMatch
@@ -33,6 +51,7 @@ final class QuestBoardUITests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-QuestUITest"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
         app.launch()
         let title = "Goal" + String(UUID().uuidString.prefix(6))
         app.buttons["addGoal"].tap()

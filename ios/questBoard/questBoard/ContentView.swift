@@ -35,6 +35,9 @@ struct LifeStore {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-QuestUITest") {
             directory = directory.appending(path: "UITests")
+            if let run = ProcessInfo.processInfo.environment["QUEST_RUN"], let id = UUID(uuidString: run) {
+                directory = directory.appending(path: id.uuidString)
+            }
         }
         #endif
         return LifeStore(file: directory.appending(path: "questboard-life.json"))
@@ -96,7 +99,7 @@ struct ContentView: View {
                                 var next = item
                                 next.status = item.isDone ? (item.beforeCheck ?? "未着手") : "完了"
                                 next.beforeCheck = item.isDone ? nil : item.status
-                                _ = commit(next)
+                                _ = commit([next])
                             } label: {
                                 Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                                     .font(.title2).frame(width: 44, height: 44)
@@ -154,12 +157,14 @@ struct ContentView: View {
         editing = BucketItem(title: "", createdAt: Date().ISO8601Format())
     }
 
-    private func commit(_ item: BucketItem) -> Bool {
+    private func commit(_ changes: [BucketItem]) -> Bool {
         var next = items
-        if let index = next.firstIndex(where: { $0.id == item.id }) {
-            next[index] = item
-        } else {
-            next.append(item)
+        for item in changes {
+            if let index = next.firstIndex(where: { $0.id == item.id }) {
+                next[index] = item
+            } else {
+                next.append(item)
+            }
         }
         let saved = persist(next)
         if !saved && editing == nil { error = true }
@@ -169,6 +174,25 @@ struct ContentView: View {
     private func persist(_ next: [BucketItem]) -> Bool {
         do { try store.save(next); items = next; return true }
         catch { return false }
+    }
+}
+
+extension BucketItem {
+    func goalTitles(splitLines: Bool) -> [String] {
+        let lines = splitLines ? title.split(whereSeparator: { $0.isNewline }).map(String.init) : [title]
+        return lines.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+
+    func goals(titles: [String]) -> [BucketItem] {
+        titles.enumerated().map { index, name in
+            var copy = self
+            copy.title = name
+            if index > 0 {
+                copy.id = UUID().uuidString
+                copy.actions = actions?.map { BucketAction(text: $0.text, done: $0.done) }
+            }
+            return copy
+        }
     }
 }
 
@@ -182,7 +206,7 @@ private struct GoalEditor: View {
     @State private var confirmDiscard = false
     private let store = LifeStore.device
 
-    init(original: BucketItem, draftID: String?, save: @escaping (BucketItem) -> Bool) {
+    init(original: BucketItem, draftID: String?, save: @escaping ([BucketItem]) -> Bool) {
         self.original = original
         self.draftID = draftID
         self.save = save
@@ -216,11 +240,12 @@ private struct GoalEditor: View {
             dismiss()
         } catch { failed = true }
     }
-    let save: (BucketItem) -> Bool
+    let save: ([BucketItem]) -> Bool
     @State private var failed = false
     @State private var actionText = ""
     @FocusState private var focused: Bool
-    private var title: String { item.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var titles: [String] { item.goalTitles(splitLines: draftID == nil) }
+    private var tooLong: Bool { titles.contains { $0.utf16.count > 100 } }
 
     var body: some View {
         NavigationStack {
@@ -228,7 +253,11 @@ private struct GoalEditor: View {
                 Section("やりたいこと") {
                     TextField("目標名", text: $item.title, axis: .vertical)
                         .focused($focused).accessibilityIdentifier("goalTitle")
-                    if title.utf16.count > 100 { Text("100文字以内で入力してください。").foregroundStyle(.red) }
+                    if draftID == nil {
+                        Text(titles.count > 1 ? "各目標に同じカテゴリ・期限・状態・メモ・アクションを設定します。" : "改行で次の目標へ。複数行の貼り付けもできます。")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    if tooLong { Text("目標は1件100文字以内で入力してください。").foregroundStyle(.red) }
                     Picker("カテゴリ", selection: $item.category) {
                         ForEach(BucketCategory.allCases, id: \.rawValue) { Text($0.rawValue).tag($0.rawValue) }
                     }
@@ -269,17 +298,16 @@ private struct GoalEditor: View {
                 if failed { Text("保存できませんでした。空き容量をご確認ください。").foregroundStyle(.red) }
             }
             .formStyle(.grouped)
-            .navigationTitle("目標の編集")
+            .navigationTitle(draftID == nil ? "目標の追加" : "目標の編集")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("閉じる") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
+                    Button(titles.count > 1 ? "\(titles.count)件保存" : "保存") {
                         var result = item
-                        result.title = title
                         let pending = actionText.trimmingCharacters(in: .whitespacesAndNewlines)
                         if !pending.isEmpty { result.actions = (item.actions ?? []) + [BucketAction(text: pending)] }
-                        if save(result) { finish() } else { failed = true }
-                    }.disabled(title.isEmpty || title.utf16.count > 100).accessibilityIdentifier("saveGoal")
+                        if save(result.goals(titles: titles)) { finish() } else { failed = true }
+                    }.disabled(titles.isEmpty || tooLong).accessibilityIdentifier("saveGoal")
                 }
             }
             .onAppear { if !restored { restore() } }
