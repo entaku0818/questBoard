@@ -70,3 +70,18 @@ iPhone 18 Pro シミュレータのSafariで本番URLを表示。初期テーマ
 - 目標の削除直前に他の端末が更新していた場合と翌年の同一IDに記録がある場合の競合をモックで確認。編集の下書きは端末に残る。競合後に下書きを開き直す際は、最新内容と照合してから保存する。
 - Webテスト80件成功。lintはエラー0件・警告19件。本番ビルド成功。
 - 年間目標の下書きは変更した項目だけを復元。同じ項目で更新が重なったときは、下書きを使う・破棄する・あとで確認する、のいずれかを選ぶ。元写真を二重に保存しないため、写真を差し替えた下書きは再開時に確認が出ることがある。予定月、写真、感想を残したタイトルの復元と、感想の競合時の保存防止を検証した。全82件成功、lintエラー0件・警告21件、本番ビルド成功。
+
+### モバイルWebの追加検証
+
+- iPhone 18 ProシミュレータのWKWebViewで公開版を検証。独立した一時ストレージで海・夕暮れ・藤・桜・森を順番に選択し、毎回再読み込み。描画フレームで観測したボードのアクセント色、保存値、theme-color、上下の背景と選択ボタンの色が全5色で一致。タップ領域は各44×44 CSS px以上、横方向のはみ出しなし。OSの画面遷移やSafariのツールバーの一瞬の色変化はこの計測の対象外。
+- 通常の単体テストからは除外。再実行時は `ios/questBoard` で次のコマンドを実行する。本番サイトへのページアクセスが発生する。
+
+```sh
+xcodebuild test -project questBoard.xcodeproj -scheme questBoard \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' \
+  -only-testing:questBoardTests/WebPalette OTHER_SWIFT_FLAGS=-DWEB_PALETTE_QA \
+  CODE_SIGNING_ALLOWED=NO
+```
+
+- Android 15のPixel 7エミュレータのWebViewで、ソフトキーボード表示、2行入力、回転後の下書きとテーマの復元を確認。Chromeの初回規約への同意は行わず、Chrome固有の動作と物理端末は未確認。
+- Pixelの[修正前](screenshots/release-2027-01-01/android-before.png)は画像シェアの末尾が折り返され、次のステップが画面外。[修正後](screenshots/release-2027-01-01/android-share.png)はシェア操作と進む・編集ボタンが同時に収まる。アプリ再起動後も2件が残り、共有をスキップして[ログイン案内](screenshots/release-2027-01-01/android-login.png)まで進めた。外部共有とログインは行っていない。Webの通常テスト86件成功（エミュレータ用1件は対象外）、[CI](https://github.com/entaku0818/questBoard/actions/runs/53111468568)とVercel成功。
