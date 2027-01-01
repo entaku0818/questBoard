@@ -24,17 +24,19 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
   function change(next: Draft) {
     setError('')
     setDraft(next)
+    if (onDismiss) return
+    try {
+      if (next.titles.some(t => t.trim())) localStorage.setItem(draftKey, JSON.stringify(next))
+      else localStorage.removeItem(draftKey)
+    } catch {
+      setError('下書きを保存できません。ブラウザの空き容量をご確認ください。')
+    }
   }
 
   function review(sharedStepDone = false) {
     if (!goals.length || goals.some(t => t.length > 150)) return
     const next = { ...draft, titles: goals, review: true, sharedStepDone }
-    try {
-      if (!onDismiss) localStorage.setItem(draftKey, JSON.stringify(next))
-      change(next)
-    } catch {
-      setError('目標を保存できません。ブラウザの保存設定や空き容量をご確認ください。')
-    }
+    change(next)
   }
 
   async function finish() {
@@ -86,6 +88,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       <p>まずはひとつ。予定の月はあとから決められます。</p>
       <form onSubmit={event => { event.preventDefault(); review() }}>
         <GoalInputs rows={draft.titles} change={titles => change({ ...draft, titles })}/>
+        {!onDismiss && goals.length > 0 && !error && <small>このブラウザに下書き保存済み</small>}
         <strong>テーマカラー</strong>
         <ThemePicker />
         <button className="primary" disabled={!goals.length || goals.some(t => t.length > 150)}>次へ</button>

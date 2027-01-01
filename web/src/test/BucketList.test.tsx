@@ -99,3 +99,20 @@ test('人生リストの並べ替えはキャンセル可能で、保存後も�
     expect(JSON.parse(localStorage.getItem(key)!)[0].id).toBe(action === 'キャンセル' ? '読書' : '散歩')
   }
 })
+
+test('人生リストの追加を開き直すと目標とメモが戻り、保存後は空になる', () => {
+  localStorage.clear()
+  localStorage.setItem('questboard-bucket-list','[]')
+  const first = render(<BucketList/>)
+  fireEvent.click(screen.getByText('＋ 追加'))
+  fireEvent.change(screen.getByLabelText('目標 1'),{target:{value:'読書'}})
+  fireEvent.change(screen.getByPlaceholderText('メモ'),{target:{value:'図書館'}})
+  first.unmount()
+  render(<BucketList/>)
+  fireEvent.click(screen.getByText('＋ 追加'))
+  expect(screen.getByLabelText('目標 1')).toHaveValue('読書')
+  expect(screen.getByPlaceholderText('メモ')).toHaveValue('図書館')
+  fireEvent.click(screen.getByText('保存'))
+  fireEvent.click(screen.getByText('＋ 追加'))
+  expect(screen.getByLabelText('目標 1')).toHaveValue('')
+})

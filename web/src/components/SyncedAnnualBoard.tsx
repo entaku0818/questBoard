@@ -103,5 +103,5 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
   if (error) return <main className="annual"><p role="alert">{error}</p>
     <button onClick={() => { setError(''); setGoals(null); retry(n => n+1) }}>再接続</button></main>
   if (!goals) return <BoardLoading message="年間ボードを同期中…"/>
-  return <AnnualBoard life={life} cloud={{ goals, save, status }}/>
+  return <AnnualBoard owner={uid} life={life} cloud={{ goals, save, status }}/>
 }

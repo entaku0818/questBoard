@@ -94,7 +94,38 @@ export default function BucketList({ planned, plan }: {
   const [onboarding, setOnboarding] = useState(false)
   const [tutorialStep, setTutorialStep] = useState<number | null>(null)
   const rapidField = useRef<HTMLInputElement>(null)
-  const [rapidInput, setRapidInput] = useState('')
+  const draftPrefix = 'questboard-life-draft:' + JSON.stringify(auth.currentUser?.uid ?? null) + ':'
+  const [draftError,setDraftError] = useState('')
+  const [rapidInput, setRapidInput] = useState(() => {
+    try { return localStorage.getItem(draftPrefix+'rapid') ?? '' } catch { return '' }
+  })
+  function writeDraft(key:string, value:string) {
+    try {
+      if (value) localStorage.setItem(draftPrefix+key,value)
+      else localStorage.removeItem(draftPrefix+key)
+      setDraftError('')
+    } catch { setDraftError('下書きを保存できません。ブラウザの保存設定や空き容量をご確認ください。') }
+  }
+  function changeRapid(text:string) {
+    setRapidInput(text)
+    writeDraft('rapid',text.trim() ? text : '')
+  }
+  const formKey = (id:string | null) => id === null ? 'new' : 'edit:'+id
+  function openForm(id:string | null, initial:typeof form) {
+    setEditingId(id)
+    setShowForm(true)
+    setDraftError('')
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftPrefix+formKey(id)) ?? 'null')
+      if (id === null && initial.title && saved?.title) {
+        changeForm({...saved, title:saved.title+'\n'+initial.title})
+      } else setForm(typeof saved?.title === 'string' ? saved : initial)
+    } catch { setForm(initial) }
+  }
+  function changeForm(next:typeof form) {
+    setForm(next)
+    writeDraft(formKey(editingId), JSON.stringify(next))
+  }
   const [completionBanner, setCompletionBanner] = useState<CompletionBanner | null>(null)
   const [gachaSuggestion, setGachaSuggestion] = useState<{ title: string; category: string } | null>(null)
   const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -192,25 +223,25 @@ export default function BucketList({ planned, plan }: {
         createdAt: new Date().toISOString(),
       }))
       saveItems([...items, ...additions])
+      writeDraft('new','')
       if (e.nativeEvent.submitter?.value === 'continue') {
         setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
         e.currentTarget.querySelector('input').focus()
         return
       }
     }
+    if (editingId !== null) writeDraft(formKey(editingId),'')
     closeForm()
   }
 
   const handleEdit = (item) => {
-    setForm({
+    openForm(item.id, {
       title: item.title,
       category: item.category,
       deadline: item.deadline || '',
       notes: item.notes || '',
       status: item.status,
     })
-    setEditingId(item.id)
-    setShowForm(true)
   }
 
   const handleDelete = (id) => {
@@ -219,6 +250,7 @@ export default function BucketList({ planned, plan }: {
 
   const confirmDelete = (id) => {
     saveItems(items.filter((item) => item.id !== id))
+    writeDraft(formKey(id),'')
     setDeletingId(null)
   }
 
@@ -331,7 +363,7 @@ export default function BucketList({ planned, plan }: {
       status: '未着手', createdAt: new Date().toISOString(),
     }))
     saveItems([...items, ...additions])
-    setRapidInput('')
+    changeRapid('')
     rapidField.current?.focus()
   }
 
@@ -359,7 +391,7 @@ export default function BucketList({ planned, plan }: {
           </div>
 
           <div className="onboarding__input-wrap">
-            <GoalInputs rows={rapidInput.split('\n')} change={rows => setRapidInput(rows.join('\n'))}
+            <GoalInputs rows={rapidInput.split('\n')} change={rows => changeRapid(rows.join('\n'))}
               limit={100} firstRef={rapidField} autoFocus/>
             <button className="onboarding__add-btn" disabled={!rapidTitles.length || rapidTooLong} onClick={addRapidItem}>
               {rapidTitles.length > 1 ? rapidTitles.length+'件追加' : '追加'}
@@ -367,6 +399,7 @@ export default function BucketList({ planned, plan }: {
           </div>
 
 
+          {draftError && <p role="alert">{draftError}</p>}
           {items.length > 0 && (
             <ul className="onboarding__list">
               {[...items].reverse().slice(0, 10).map((item) => (
@@ -494,7 +527,7 @@ export default function BucketList({ planned, plan }: {
           </select>
         </div>
         <div className="bucket-list__filter-actions">
-          <button className="btn btn--primary" onClick={() => { resetForm(); setShowForm(true) }}>
+          <button className="btn btn--primary" onClick={() => openForm(null,{title:'',category:'その他',deadline:'',notes:'',status:'未着手'})}>
             ＋ 追加
           </button>
           <button className="btn btn--gacha" onClick={() => {
@@ -529,9 +562,8 @@ export default function BucketList({ planned, plan }: {
           <span className="gacha-suggestion__title">{gachaSuggestion.title}</span>
           <span className="gacha-suggestion__category">{gachaSuggestion.category}</span>
           <button className="btn btn--primary btn--sm" onClick={() => {
-            setForm({ title: gachaSuggestion.title, category: gachaSuggestion.category, deadline: '', notes: '', status: '未着手' })
+            openForm(null,{ title: gachaSuggestion.title, category: gachaSuggestion.category, deadline: '', notes: '', status: '未着手' })
             setGachaSuggestion(null)
-            setShowForm(true)
           }}>追加する</button>
           <button className="btn btn--ghost btn--sm" onClick={() => {
             const unused = GACHA_ITEMS.filter(g => !items.some(i => i.title === g.title) && g.title !== gachaSuggestion.title)
@@ -562,33 +594,35 @@ export default function BucketList({ planned, plan }: {
             </div>
             <form className="bucket-list__form" onSubmit={handleSubmit}>
               {editingId !== null ? <input type="text" placeholder="タイトル *" value={form.title}
-                onChange={e => setForm({ ...form, title:e.target.value })} required maxLength={100} autoFocus/>
+                onChange={e => changeForm({ ...form, title:e.target.value })} required maxLength={100} autoFocus/>
                 : <GoalInputs rows={form.title.split('\n')} limit={100} autoFocus
-                    change={rows => setForm({ ...form, title:rows.join('\n') })}/>}
+                    change={rows => changeForm({ ...form, title:rows.join('\n') })}/>}
               {editingId === null && titles.length > 1 && <small>{titles.length}件に同じカテゴリ・期限・状態・メモを適用します。</small>}
-              <select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              <select value={form.category} onChange={(e) => changeForm({ ...form, category: e.target.value })}>
                 {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
               </select>
               <input
                 type="date"
                 value={form.deadline}
-                onChange={(e) => setForm({ ...form, deadline: e.target.value })}
+                onChange={(e) => changeForm({ ...form, deadline: e.target.value })}
               />
-              <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+              <select value={form.status} onChange={(e) => changeForm({ ...form, status: e.target.value })}>
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
               <textarea
                 placeholder="メモ"
                 value={form.notes}
-                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                onChange={(e) => changeForm({ ...form, notes: e.target.value })}
                 maxLength={500}
                 rows={3}
               />
+              {draftError ? <small role="alert">{draftError}</small> : <small>入力内容はこのブラウザに自動保存されます。</small>}
               <div className="bucket-list__form-actions">
                 <button type="submit" className="btn btn--primary" disabled={!titles.length || tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
                 {editingId === null && <button type="submit" value="continue" disabled={!titles.length || tooLong} className="btn">保存して続ける</button>}
-                <button type="button" className="btn" onClick={closeForm}>
-                  キャンセル
+                <button type="button" className="btn" onClick={closeForm}>閉じる</button>
+                <button type="button" className="btn" onClick={() => { writeDraft(formKey(editingId),''); closeForm() }}>
+                  下書きを破棄
                 </button>
               </div>
             </form>
