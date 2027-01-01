@@ -2477,3 +2477,13 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .board-app .goal-row button { flex:0 0 46px; padding:0; font-size:20px; }
 .board-app .goal-inputs > button { background:var(--accent-bg); font-size:14px; }
 .board-app .annual-add > button, .board-app .onboarding__add-btn { flex:1; }
+
+.overview > p { font-size:14px; color:var(--text-muted); margin:12px 0; }
+.overview input[type=search] { box-sizing:border-box; width:100%; font-size:16px; padding:13px; margin-bottom:12px; }
+.overview article { justify-content:space-between; padding:15px 0; overflow-wrap:anywhere; }
+.overview article span { flex:none; font-size:13px; padding:5px 10px; border-radius:20px; background:var(--accent-bg); }
+.overview article span[data-done=true] { color:white; background:var(--accent); }
+@media (max-width: 540px) {
+  .board-app .app-nav { order:3; flex:1 0 100%; justify-content:space-between; }
+  .board-app .app-nav-btn { padding:8px 6px; }
+}

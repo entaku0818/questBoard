@@ -4,6 +4,7 @@ import BoardLoading from './components/BoardLoading'
 import dynamic from 'next/dynamic'
 import ThemePicker, { Theme, themes } from './components/ThemePicker'
 import GoalOnboarding from './components/GoalOnboarding'
+import GoalOverview from './components/GoalOverview'
 import type { LifeView } from './components/AnnualBoard'
 import BucketList from './bucket-list'
 import AuthButton from './components/AuthButton'
@@ -31,6 +32,7 @@ function todayStr() {
 const PAGES = [
   { key: 'annual', label: '年間ボード' },
   { key: 'bucket', label: '人生リスト' },
+  { key: 'overview', label: '一覧' },
 ]
 
 // Apply the palette before the browser paints the board or waits for Firebase.
@@ -130,7 +132,7 @@ export default function App() {
     <div className="page-content page-content--bucket">
       <BucketList {...props} />
     </div>
-  ) : undefined
+  ) : page === 'overview' ? ({annual}) => <GoalOverview annual={annual} uid={uid}/> : undefined
 
   return (
     <Theme.Provider value={{ color, select }}>

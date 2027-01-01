@@ -22,6 +22,7 @@ const months = Array.from({ length: 13 }, (_, i) => i ? i + '月' : '未定')
 type LifeEntry = { id: string; status: string; beforeAnnual?: string }
 export type UpdateLife = (items: LifeEntry[]) => LifeEntry[]
 export type LifeView = (props: {
+  annual: Goal[]
   planned: Set<string>
   plan: (item: {id:string; title:string}) => boolean
 }) => React.ReactNode
@@ -143,7 +144,7 @@ export default function AnnualBoard({ cloud, login, life }: {
     const planned = new Set(data.goals.flatMap(g => g.year === current && g.bucketId ? [g.bucketId] : []))
     return <>
       {message && <p role="alert">{message}</p>}
-      {life({ planned, plan: item => {
+      {life({ annual:data.goals, planned, plan: item => {
         if (planned.has(item.id)) return false
         const saved = save([...data.goals, {
           id:'life-' + item.id, bucketId:item.id, year:current, month:0, title:item.title,
