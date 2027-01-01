@@ -12,6 +12,7 @@ nonisolated struct AnnualGoal: Codable, Identifiable {
     let note: String?
     let photo: String?
     let position: Int?
+    let bucketId: String?
     var done: Bool { !(date ?? "").isEmpty }
     var key: String { "\(year)-\(id)" }
 
@@ -83,6 +84,7 @@ struct AnnualBoard: View {
     @State private var carryCandidates: [AnnualGoal] = []
     @State private var confirmCarry = false
     @State private var carryMessage = ""
+    @State private var recording: AnnualGoal?
     @State private var composing = false
     @State private var saving = false
     @State private var failed = false
@@ -156,6 +158,7 @@ struct AnnualBoard: View {
                 }
             }
         }
+        .sheet(item: $recording) { AnnualReflection(uid: uid, goal: $0, preview: previewGoals != nil) }
         .sheet(isPresented: $composing) { AnnualComposer(uid: uid, year: year) }
         .disabled(saving)
         .onAppear(perform: listen)
@@ -186,7 +189,12 @@ struct AnnualBoard: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(goal.title, systemImage: goal.done ? "checkmark.circle.fill" : "circle")
                 .font(.headline).accessibilityLabel(goal.title + (goal.done ? " 達成済み" : " 未達成"))
-            if previewGoals == nil { monthMenu(goal) }
+            if previewGoals == nil {
+                ViewThatFits(in: .horizontal) {
+                    HStack { monthMenu(goal); Spacer(); recordButton(goal) }
+                    VStack(alignment: .leading) { monthMenu(goal); recordButton(goal) }
+                }
+            } else if !uid.isEmpty { recordButton(goal) }
             if goal.done, let date = goal.date {
                 Text(date + " 達成").font(.caption).foregroundStyle(.secondary)
                 if let note = goal.note, !note.isEmpty { Text(note) }
@@ -194,6 +202,13 @@ struct AnnualBoard: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    private func recordButton(_ goal: AnnualGoal) -> some View {
+        Button { recording = goal } label: {
+            Label(goal.done ? "記録を編集" : "達成を記録", systemImage: "checkmark.circle")
+                .fixedSize(horizontal: true, vertical: false).frame(minHeight: 44)
+        }.buttonStyle(.borderless)
     }
 
     private func monthMenu(_ goal: AnnualGoal) -> some View {
@@ -246,7 +261,7 @@ struct AnnualBoard: View {
     }
 }
 
-private struct AnnualPhoto: View {
+struct AnnualPhoto: View {
     let photo: String
     @State private var image: UIImage?
     @State private var failed = false

@@ -1,0 +1,204 @@
+#if os(iOS)
+import SwiftUI
+import PhotosUI
+import FirebaseAuth
+import FirebaseFirestore
+
+nonisolated struct ReflectionDraft: Codable, Equatable {
+    struct Record: Codable, Equatable {
+        var date: String?
+        var note: String?
+        var photo: String?
+
+        init(_ goal: AnnualGoal) {
+            date = goal.date
+            note = goal.note
+            photo = goal.photo
+        }
+    }
+
+    let original: Record
+    var value: Record
+
+    init(_ goal: AnnualGoal) {
+        original = Record(goal)
+        value = original
+        if !goal.done { value.date = Self.formatter.string(from: Date()) }
+    }
+
+    static var formatter: DateFormatter {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }
+
+    static func file(uid: String, goal: AnnualGoal, directory: URL = .applicationSupportDirectory) -> URL {
+        let key = Data((uid + "\u{0}" + goal.key).utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_")
+        return directory.appendingPathComponent("reflection-" + key + ".json")
+    }
+
+    func persist(_ file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try JSONEncoder().encode(self).write(to: file, options: [.atomic, .completeFileProtection])
+    }
+
+    static func photo(_ data: Data) throws -> String {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 640
+              ] as CFDictionary),
+              let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.72)
+        else { throw CocoaError(.fileReadCorruptFile) }
+        return "data:image/jpeg;base64," + jpeg.base64EncodedString()
+    }
+
+    func submit(_ goal: AnnualGoal, db: Firestore, uid: String) async throws {
+        guard let date = value.date, Self.formatter.date(from: date) != nil else { throw CocoaError(.coderInvalidValue) }
+        let user = db.collection("users").document(uid)
+        let target = user.collection("annual").document(goal.key)
+        _ = try await db.runTransaction { tx, error in
+            do {
+                let snapshot = try tx.getDocument(target)
+                let latest = try AnnualGoal.decode(snapshot.data() ?? [:], key: snapshot.documentID)
+                guard latest.bucketId == goal.bucketId else { throw CocoaError(.fileWriteFileExists) }
+                if Record(latest) == value { return nil }
+                guard Record(latest) == original else { throw CocoaError(.fileWriteFileExists) }
+                if !latest.done, let id = latest.bucketId,
+                   let raw = try tx.getDocument(user).data()?["bucketList"] {
+                    guard var rows = raw as? [[String: Any]] else { throw CocoaError(.coderReadCorrupt) }
+                    if let index = rows.firstIndex(where: { $0["id"] as? String == id }),
+                       rows[index]["status"] as? String != "完了" {
+                        rows[index]["beforeAnnual"] = rows[index]["status"] as? String ?? "未着手"
+                        rows[index]["status"] = "完了"
+                        tx.updateData(["bucketList": rows, "updatedAt": Int64(Date().timeIntervalSince1970 * 1000)], forDocument: user)
+                    }
+                }
+                var fields: [AnyHashable: Any] = ["date": date]
+                fields["note"] = value.note as Any? ?? FieldValue.delete()
+                fields["photo"] = value.photo as Any? ?? FieldValue.delete()
+                tx.updateData(fields, forDocument: target)
+            } catch let failure { error?.pointee = failure as NSError }
+            return nil
+        }
+    }
+}
+
+struct AnnualReflection: View {
+    let uid: String
+    let goal: AnnualGoal
+    let preview: Bool
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: ReflectionDraft
+    @State private var picker: PhotosPickerItem?
+    @State private var busy = false
+    @State private var warning = ""
+    @State private var ready = false
+    @State private var unsaved = false
+    @State private var discard = false
+    @State private var finished = false
+    private var file: URL { ReflectionDraft.file(uid: uid, goal: goal) }
+
+    init(uid: String, goal: AnnualGoal, preview: Bool) {
+        self.preview = preview
+        self.uid = uid
+        self.goal = goal
+        _draft = State(initialValue: ReflectionDraft(goal))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section(goal.title) {
+                    DatePicker("達成日", selection: Binding(get: {
+                        ReflectionDraft.formatter.date(from: draft.value.date ?? "") ?? Date()
+                    }, set: { draft.value.date = ReflectionDraft.formatter.string(from: $0) }), displayedComponents: .date)
+                    TextField("感想", text: Binding(get: { draft.value.note ?? "" }, set: { draft.value.note = $0 }), axis: .vertical)
+                        .lineLimit(3...8).accessibilityIdentifier("reflectionNote")
+                    PhotosPicker(selection: $picker, matching: .images) {
+                        Label("写真を選ぶ", systemImage: "photo")
+                    }
+                    if let photo = draft.value.photo {
+                        AnnualPhoto(photo: photo).id(photo)
+                        Button("写真を外す") { draft.value.photo = nil }
+                    }
+                }.disabled(!ready || busy)
+                if busy { ProgressView("処理中…") }
+                if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
+                if draft.original != ReflectionDraft.Record(goal) && draft.value != ReflectionDraft.Record(goal) {
+                    Text("別の端末で記録が変更されました。下書きを破棄すると最新の内容を確認できます。")
+                }
+                Button("下書きを破棄", role: .destructive) { discard = true }.disabled(busy)
+            }
+            .navigationTitle("達成を記録")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("閉じる") { if unsaved { discard = true } else { dismiss() } }.disabled(busy)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") { save() }.disabled(preview || !ready || busy)
+                }
+            }
+            .confirmationDialog("下書きを破棄して閉じますか？", isPresented: $discard) {
+                Button("破棄する", role: .destructive) {
+                    do {
+                        if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
+                        finished = true
+                        draft = ReflectionDraft(goal)
+                        dismiss()
+                    } catch { warning = "下書きを削除できませんでした。" }
+                }
+            }
+            .onAppear {
+                guard !ready else { return }
+                do {
+                    if FileManager.default.fileExists(atPath: file.path) {
+                        draft = try JSONDecoder().decode(ReflectionDraft.self, from: Data(contentsOf: file))
+                    }
+                    ready = true
+                } catch { warning = "下書きを読み込めませんでした。" }
+            }
+            .onChange(of: draft) { _, _ in
+                guard !finished else { return }
+                do { try draft.persist(file); unsaved = false; warning = "" }
+                catch { unsaved = true; warning = "下書きを保存できません。端末の空き容量を確認してください。" }
+            }
+            .onChange(of: picker) { _, selection in
+                guard let selection else { return }
+                busy = true
+                Task {
+                    defer { busy = false; picker = nil }
+                    do {
+                        guard let data = try await selection.loadTransferable(type: Data.self) else { throw CocoaError(.fileReadCorruptFile) }
+                        draft.value.photo = try await Task.detached { try ReflectionDraft.photo(data) }.value
+                    } catch { warning = "写真を読み込めませんでした。別の写真を選んでください。" }
+                }
+            }
+        }.interactiveDismissDisabled(busy || unsaved)
+    }
+
+    private func save() {
+        guard !preview, !busy, Auth.auth().currentUser?.uid == uid else { warning = "ログイン状態を確認してください。"; return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try draft.persist(file)
+                unsaved = false
+                try await draft.submit(goal, db: Firestore.firestore(), uid: uid)
+                if try JSONDecoder().decode(ReflectionDraft.self, from: Data(contentsOf: file)) == draft {
+                    try FileManager.default.removeItem(at: file)
+                }
+                finished = true
+                dismiss()
+            } catch {
+                warning = "保存を完了できませんでした。通信状態、空き容量、別端末での変更を確認してください。"
+            }
+        }
+    }
+}
+#endif

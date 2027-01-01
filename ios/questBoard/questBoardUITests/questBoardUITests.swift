@@ -25,6 +25,42 @@ final class QuestBoardUITests: XCTestCase {
         XCTAssertFalse(app.buttons["annualSubmit"].isEnabled)
     }
 
+    @MainActor func testReflectionDraft() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        app.launchEnvironment["QUEST_ANNUAL"] = """
+        [{"id":"one","year":\(year),"month":1,"title":"初日の出を見る"}]
+        """
+        let open = app.buttons["達成を記録"]
+        let note = app.descendants(matching: .any)["reflectionNote"].firstMatch
+        app.launch()
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+        open.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        note.typeText("Sunrise")
+        app.buttons["閉じる"].tap()
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(open.waitForExistence(timeout: 8))
+        open.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "Sunrise")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Reflection"
+        shot.lifetime = .keepAlways
+        add(shot)
+        app.buttons["下書きを破棄"].tap()
+        app.buttons["破棄する"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 5))
+        open.tap()
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertNotEqual(note.value as? String, "Sunrise")
+    }
+
     @MainActor func testAnnualReview() {
         continueAfterFailure = false
         let app = XCUIApplication()

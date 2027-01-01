@@ -30,7 +30,8 @@ struct questBoardApp: App {
             } else if ProcessInfo.processInfo.arguments.contains("-QuestUITest"),
                let raw = ProcessInfo.processInfo.environment["QUEST_ANNUAL"],
                let records = try? JSONDecoder().decode([AnnualGoal].self, from: Data(raw.utf8)) {
-                NavigationStack { AnnualBoard(uid: "", previewGoals: records) }
+                let testID = ProcessInfo.processInfo.environment["QUEST_RUN"].flatMap(UUID.init(uuidString:))
+                NavigationStack { AnnualBoard(uid: testID?.uuidString ?? "", previewGoals: records) }
             } else {
                 root
             }

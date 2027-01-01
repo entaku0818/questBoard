@@ -58,7 +58,7 @@ try {
   assert.equal(observed,true,'No iOS update reached the Web client')
   const final = (await getDocFromServer(ref)).data()
   assert.equal(final.profile,'保持')
-  assert.deepEqual(final.bucketList.slice(0,2),[{...first,title:'読書会'},second])
+  assert.deepEqual(final.bucketList.slice(0,2),[{...first,title:'読書会'},{...second,status:'完了',beforeAnnual:'未着手'}])
   assert.equal(final.bucketList.length,3)
   assert.equal(final.bucketList[2].title,'散歩')
   assert.deepEqual((await getDocFromServer(annual)).data(),{...record,month:5})
@@ -72,7 +72,9 @@ try {
   }
   const byId = Object.fromEntries(saved.docs.map(d=>[d.id,d.data()]))
   assert.deepEqual(byId['2026-carry'],carry)
-  assert.deepEqual(byId['2027-carry'],{id:'carry',year:2027,month:7,title:'島旅',bucketId:'other'})
+  const {photo,...reflection} = byId['2027-carry']
+  assert.match(photo,/^data:image\/jpeg;base64,\/9j\//)
+  assert.deepEqual(reflection,{id:'carry',year:2027,month:7,title:'島旅',bucketId:'other',date:'2027-07-12',note:'海がきれいだった'})
   assert.deepEqual(byId['2027-existing'],protectedGoal)
   assert.equal(byId['2027-completed'],undefined)
   assert.equal(byId['2027-late'],undefined)

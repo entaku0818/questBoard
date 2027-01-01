@@ -1,5 +1,6 @@
 #if os(iOS) && targetEnvironment(simulator)
 import XCTest
+import UIKit
 import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
@@ -76,6 +77,21 @@ final class CloudEmulatorTests: XCTestCase {
         try await CloudLife.commit(db: db, uid: uid, toggle: changed, add: [])
         let extra = BucketItem(id: "ios", title: "散歩")
         try await CloudLife.commit(db: db, uid: uid, toggle: nil, add: [extra, extra])
+        let carried = try await ref.collection("annual").document("2027-carry").getDocument(source: .server)
+        let trip = try AnnualGoal.decode(carried.data() ?? [:], key: carried.documentID)
+        var reflection = ReflectionDraft(trip)
+        reflection.value.date = "2027-07-12"
+        reflection.value.note = "海がきれいだった"
+        let card = try XCTUnwrap(AchievementCard(title: trip.title).render())
+        let png = try XCTUnwrap(UIImage(cgImage: card).pngData())
+        reflection.value.photo = try ReflectionDraft.photo(png)
+        try await reflection.submit(trip, db: db, uid: uid)
+        try await reflection.submit(trip, db: db, uid: uid)
+        reflection.value.note = "古い編集"
+        do {
+            try await reflection.submit(trip, db: db, uid: uid)
+            XCTFail("Stale reflection overwrote the server copy")
+        } catch { }
     }
 }
 #endif
