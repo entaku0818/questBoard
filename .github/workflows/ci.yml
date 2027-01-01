@@ -32,13 +32,15 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+      - name: Type check including tests
+        run: npx tsc --noEmit --incremental false
       - name: Build
         run: npm run build
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Test with isolated Firestore
+      - name: Test with isolated Firebase Auth and Firestore
         timeout-minutes: 6
         shell: bash
         env:
@@ -57,7 +59,9 @@ jobs:
           for attempt in {1..45}; do
             if ! kill -0 "$pid"; then cat "$log"; exit 1; fi
             if curl --silent --fail --max-time 1 "http://$FIRESTORE_EMULATOR_HOST/" >/dev/null; then
-              npm test
+              npx --yes firebase-tools@14.2.2 emulators:exec --only auth \
+                --project demo-questboard --config scripts/firebase-test.json \
+                'test -n "$FIREBASE_AUTH_EMULATOR_HOST" && npm test -- --no-file-parallelism'
               exit 0
             fi
             sleep 1

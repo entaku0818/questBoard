@@ -30,7 +30,7 @@ test('複数行の新規追加はメモを共有し、それぞれ別の項目�
   localStorage.setItem('questboard-bucket-list','[]')
   render(<BucketList/>)
   fireEvent.click(screen.getByText('＋ 追加'))
-  const field = screen.getByLabelText('目標 1')
+  const field = screen.getByLabelText<HTMLInputElement | HTMLTextAreaElement>('目標 1')
   fireEvent.paste(field,{clipboardData:{getData:() => '旅行\n'+'あ'.repeat(101)}})
   expect(screen.getByText('2件保存')).toBeDisabled()
   fireEvent.click(screen.getByLabelText('目標 2 を削除'))

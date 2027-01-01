@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect } from 'vitest'
 
 // ── calcProgress (QuestDetail/QuestList と同じロジック) ──────────────
 function calcProgress(todos: Array<{ done: boolean }> | null | undefined) {
@@ -13,7 +13,7 @@ function formatDue(dueDate: string | null | undefined): { text: string; cls: str
   const today = new Date()
   today.setHours(0, 0, 0, 0)
   const due = new Date(dueDate + 'T00:00:00')
-  const diff = Math.floor((due - today) / (1000 * 60 * 60 * 24))
+  const diff = Math.floor((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24))
   if (diff < 0) return { text: `${Math.abs(diff)}日超過`, cls: 'due-overdue' }
   if (diff === 0) return { text: '今日が期日', cls: 'due-today' }
   if (diff === 1) return { text: '明日が期日', cls: 'due-soon' }
@@ -76,7 +76,7 @@ describe('calcProgress', () => {
   })
 
   it('1件で完了は 100%', () => {
-    expect(calcProgress([{ id: '1', done: true }])).toBe(100)
+    expect(calcProgress([{ done: true }])).toBe(100)
   })
 })
 

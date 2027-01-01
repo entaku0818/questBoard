@@ -106,7 +106,7 @@ test('連続追加では予定月を維持し、入力欄に戻る', () => {
 test('複数行の目標を空行を除いて同じ月に追加する', () => {
   render(<AnnualBoard/>)
   fireEvent.change(screen.getByLabelText('予定月'), {target:{value:'7'}})
-  const field = screen.getByLabelText('目標 1')
+  const field = screen.getByLabelText<HTMLInputElement | HTMLTextAreaElement>('目標 1')
   fireEvent.paste(field,{clipboardData:{getData:() => '旅行\n'+'あ'.repeat(151)}})
   expect(screen.getByText('2件追加')).toBeDisabled()
   fireEvent.click(screen.getByLabelText('目標 2 を削除'))
