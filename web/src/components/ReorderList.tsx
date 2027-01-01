@@ -4,11 +4,12 @@ type Item = { id: string; title: string }
 
 export default function ReorderList<T extends Item>({ items, save }: {
   items: T[]
-  save: (next: T[]) => boolean
+  save: (next: T[]) => boolean | Promise<boolean>
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [order, setOrder] = useState<string[]>([])
   const [drag, setDrag] = useState<{id:string; target:number}>()
+  const [saving, setSaving] = useState(false)
   const [error, setError] = useState(false)
   const lookup = new Map(items.map(item => [item.id,item]))
   const changed = order.length !== items.length || order.some(id => !lookup.has(id))
@@ -27,8 +28,8 @@ export default function ReorderList<T extends Item>({ items, save }: {
       setError(false)
       dialog.current?.showModal()
     }}>↕ 並べ替え</button>
-    <dialog ref={dialog} aria-label="目標の並べ替え" onClose={() => { setOrder([]); setDrag(undefined) }}>
-      <div className="sort-content">
+    <dialog onCancel={e => { if (saving) e.preventDefault() }} ref={dialog} aria-label="目標の並べ替え" onClose={() => { setOrder([]); setDrag(undefined) }}>
+      <div className="sort-content" aria-busy={saving} inert={saving}>
         <strong>並べ替え</strong>
         <p>左のつまみをドラッグするか、矢印で移動できます。</p>
         {changed && order.length > 0 ? <p role="alert">一覧が変わりました。開き直してください。</p> :
@@ -61,10 +62,15 @@ export default function ReorderList<T extends Item>({ items, save }: {
         {error && <p role="alert">保存できませんでした。ページを再読み込みしてください。</p>}
         <div className="sort-actions">
           <button onClick={() => dialog.current?.close()}>キャンセル</button>
-          <button disabled={changed} onClick={() => {
-            if (save(order.map(id => lookup.get(id)!))) dialog.current?.close()
-            else setError(true)
-          }}>順番を保存</button>
+          <button disabled={changed || saving} onClick={async () => {
+            setSaving(true)
+            try {
+              const result = save(order.map(id => lookup.get(id)!))
+              if (typeof result === 'boolean' ? result : await result) dialog.current?.close()
+              else setError(true)
+            } catch { setError(true) }
+            finally { setSaving(false) }
+          }}>{saving ? '保存中…' : '順番を保存'}</button>
         </div>
       </div>
     </dialog>

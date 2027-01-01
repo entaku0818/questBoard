@@ -7,7 +7,17 @@ import { initializeApp as adminApp, deleteApp as deleteAdmin } from 'firebase-ad
 import { getFirestore as adminFirestore } from 'firebase-admin/firestore'
 
 const {connections} = vi.hoisted(() => ({connections:{} as Record<string,unknown>}))
-vi.mock('../lib/firebase', () => ({get db(){return connections.db}}))
+vi.mock('../lib/firebase', () => ({get db(){return connections.db},get auth(){return connections.auth}}))
+vi.mock('firebase/auth', () => ({onAuthStateChanged: (auth, notify) => { notify(auth.currentUser) }}))
+vi.mock('firebase/firestore', async importOriginal => {
+  const sdk = await importOriginal<typeof import('firebase/firestore')>()
+  return {...sdk, runTransaction: async (...args: Parameters<typeof sdk.runTransaction>) => {
+    const before = connections.beforeTransaction as (() => Promise<void>) | undefined
+    delete connections.beforeTransaction
+    await before?.()
+    return sdk.runTransaction(...args)
+  }}
+})
 vi.mock('../lib/firebase-admin', () => ({getAdminDb:()=>connections.admin}))
 
 const host = process.env.FIRESTORE_EMULATOR_HOST
@@ -49,6 +59,33 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     await screen.findByLabelText('旅を達成',{}, {timeout:8000})
     expect((await getDoc(doc(clients[1],key))).data()?.bucketList[0].status).toBe('進行中')
     view.unmount()
+    connections.auth = {currentUser:{uid}}
+    const {default: BucketList} = await import('../bucket-list')
+    const first = {id:'a',title:'旅',status:'進行中',category:'旅行',notes:'元のメモ'}
+    const second = {...first,id:'b',title:'読書'}
+    const peer = doc(clients[1],key)
+    await updateDoc(peer,{bucketList:[first,second]})
+    const life = render(<BucketList/>)
+    await screen.findByText('読書')
+    fireEvent.click(screen.getAllByTitle('編集')[0])
+    fireEvent.change(screen.getByPlaceholderText('メモ'),{target:{value:'旅のメモ'}})
+    // A second client changes the order, edits another row and adds a goal after submit.
+    const revised = {...second,title:'読書会'}
+    const extra = {...first,id:'c',title:'登山'}
+    connections.beforeTransaction = () => updateDoc(peer,{bucketList:[revised,first,extra]})
+    fireEvent.click(screen.getByText('保存'))
+    await waitFor(()=>expect(screen.queryByPlaceholderText('メモ')).toBeNull(),{timeout:8000})
+    const merged = (await getDoc(peer)).data()?.bucketList
+    expect(merged).toMatchObject([revised,{...first,notes:'旅のメモ'},extra])
+    await screen.findByText('読書会')
+    fireEvent.click(screen.getAllByTitle('編集')[0])
+    fireEvent.change(screen.getByPlaceholderText('メモ'),{target:{value:'書きかけ'}})
+    connections.beforeTransaction = () => updateDoc(peer,{bucketList:[{...revised,notes:'別端末'},...merged.slice(1)]})
+    fireEvent.click(screen.getByText('保存'))
+    await screen.findByText(/別の端末で更新/,{}, {timeout:8000})
+    expect(screen.getByPlaceholderText('メモ')).toHaveValue('書きかけ')
+    expect((await getDoc(peer)).data()?.bucketList[0].notes).toBe('別端末')
+    life.unmount()
     const token = 'v1-'+crypto.randomUUID()
     const read = () => GET(new Request('http://localhost'),{params:Promise.resolve({uid:token})})
     await updateDoc(doc(clients[0],key),{lifeShare:{token,items:[{title:'旅',category:'旅行',status:'進行中'}]}})

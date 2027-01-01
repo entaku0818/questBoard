@@ -8,7 +8,7 @@ import ShareCard from './components/ShareCard'
 import StatsCard from './components/StatsCard'
 import { auth, db } from './lib/firebase'
 import { onAuthStateChanged, User } from 'firebase/auth'
-import { doc, onSnapshot, setDoc } from 'firebase/firestore'
+import { doc, onSnapshot, runTransaction } from 'firebase/firestore'
 
 type Status = '未着手' | '進行中' | '完了'
 type Action = { id: string; text: string; done: boolean }
@@ -169,36 +169,80 @@ export default function BucketList({ planned, plan }: {
   }, [user])
 
   const [pendingDraft, setPendingDraft] = useState<string | null>(null)
+  const editingBase = useRef<BucketItem | undefined>(undefined)
   function saveItems(newItems: BucketItem[], draftKey?: string, onSaved?: () => void) {
-    // A manual status change supersedes the annual completion.
-    newItems = newItems.map(item => {
-      if (!item.beforeAnnual || item.status === '完了') return item
-      const { beforeAnnual, ...manual } = item
-      return manual
-    })
-    const failed = () => {
+    const base = new Map(items.map(item => [item.id, item]))
+    const next = new Map(newItems.map(item => [item.id, item]))
+    const conflict = new Error('別の端末で更新されました。最新の内容と下書きを確認してください。')
+    const original = editingBase.current
+    const editing = original && draftKey === formKey(original.id)
+    const reordered = items.length === newItems.length && items.some((row,i) => row.id !== newItems[i].id)
+
+    // Field order may differ between the local cache and the server.
+    function fingerprint(row: BucketItem) {
+      return JSON.stringify(row, (_, value) => value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+        : value)
+    }
+    function merge(current: BucketItem[]) {
+      const remote = new Map(current.map(item => [item.id, item]))
+      if (editing && !base.has(original.id)) throw conflict
+      // Only replace rows touched by this operation. Firestore may retry with a newer list.
+      for (const [id, previous] of base) {
+        const changed = next.get(id)
+        if (changed === previous) continue
+        const expected = editing && id === original.id ? original : previous
+        const latest = remote.get(id)
+        if (!latest || fingerprint(latest) !== fingerprint(expected)) throw conflict
+        if (!changed) {
+          remote.delete(id)
+          continue
+        }
+        const updated = {...changed}
+        if (updated.status !== '完了') delete updated.beforeAnnual
+        remote.set(id, updated)
+      }
+      for (const item of newItems) {
+        if (base.has(item.id)) continue
+        if (remote.has(item.id)) throw conflict
+        remote.set(item.id, item)
+      }
+      if (!reordered) return [...remote.values()]
+      if (current.length !== items.length || current.some((row,i) => row.id !== items[i].id)) throw conflict
+      return newItems.map(item => remote.get(item.id)!)
+    }
+
+    const failed = (error: unknown) => {
+      const message = error === conflict ? conflict.message : '保存できませんでした。通信状態や空き容量を確認して再試行してください。'
+      if (draftKey) setPendingDraft(null)
+      setDraftError(message)
+      return false
+    }
+    const saved = () => {
       if (draftKey) {
         setPendingDraft(null)
-        setDraftError('保存できませんでした。通信状態や空き容量を確認して再試行してください。')
-      } else setSyncError('人生リストを保存できませんでした。再読み込みして内容をご確認ください。')
+        writeDraft(draftKey, '')
+      }
+      onSaved?.()
+      return true
     }
     try {
       if (!user) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
-        setItems(newItems)
-        if (draftKey) writeDraft(draftKey, '')
-        onSaved?.()
+        const latest = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]')
+        const result = merge(latest)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(result))
+        setItems(result)
+        return saved()
       } else {
         if (draftKey) setPendingDraft(draftKey)
-        setDoc(doc(db, 'users', user.uid), { bucketList: newItems, updatedAt: Date.now() }, { merge: true })
-          .then(() => {
-            if (!draftKey) return
-            setPendingDraft(null)
-            writeDraft(draftKey, '')
-            onSaved?.()
-          }, failed)
+        const ref = doc(db, 'users', user.uid)
+        return runTransaction(db, async tx => {
+          const snapshot = await tx.get(ref)
+          const bucketList = merge(snapshot.data()?.bucketList ?? [])
+          tx.set(ref, {bucketList, updatedAt: Date.now()}, {merge:true})
+        }).then(saved, failed)
       }
-    } catch { failed() }
+    } catch (error) { return failed(error) }
   }
 
   // Escキーでシェアカードモーダルを閉じる
@@ -258,6 +302,7 @@ export default function BucketList({ planned, plan }: {
   }
 
   const handleEdit = (item) => {
+    editingBase.current = item
     openForm(item.id, {
       title: item.title,
       category: item.category,
@@ -272,8 +317,7 @@ export default function BucketList({ planned, plan }: {
   }
 
   const confirmDelete = (id) => {
-    saveItems(items.filter((item) => item.id !== id))
-    writeDraft(formKey(id),'')
+    saveItems(items.filter((item) => item.id !== id), undefined, () => writeDraft(formKey(id),''))
     setDeletingId(null)
   }
 
@@ -293,14 +337,15 @@ export default function BucketList({ planned, plan }: {
     const next: Record<Status, Status> = { '未着手': '進行中', '進行中': '完了', '完了': '未着手' }
     const newStatus = next[item.status]
     const newItems = items.map((i) => i.id !== id ? i : { ...i, status: newStatus })
-    saveItems(newItems)
-    if (filterStatus !== 'すべて' && filterStatus !== newStatus) {
-      showToast(`「${item.title}」を「${newStatus}」に変更しました（フィルターにより非表示）`)
-    }
-    if (newStatus === '完了') {
-      const newCount = items.filter((i) => i.status === '完了').length + 1
-      showCompletionBanner(item.title, newCount)
-    }
+    saveItems(newItems, undefined, () => {
+      if (filterStatus !== 'すべて' && filterStatus !== newStatus) {
+        showToast(`「${item.title}」を「${newStatus}」に変更しました（フィルターにより非表示）`)
+      }
+      if (newStatus === '完了') {
+        const newCount = items.filter((i) => i.status === '完了').length + 1
+        showCompletionBanner(item.title, newCount)
+      }
+    })
   }
 
   // アクション（TODO）操作
@@ -316,8 +361,9 @@ export default function BucketList({ planned, plan }: {
       if (i.id !== itemId || i.status !== '未着手') return i
       return { ...i, status: '進行中' as Status }
     })
-    saveItems(withStatus)
-    setActionInputs({ ...actionInputs, [itemId]: '' })
+    saveItems(withStatus, undefined, () => {
+      setActionInputs(current => current[itemId] === actionInputs[itemId] ? {...current, [itemId]: ''} : current)
+    })
   }
 
   function toggleAction(itemId, actionId) {
@@ -329,14 +375,14 @@ export default function BucketList({ planned, plan }: {
       const allDone = actions.length > 0 && actions.every((a) => a.done)
       return { ...i, actions, status: allDone ? '完了' : actions.some((a) => a.done) ? '進行中' : i.status }
     })
-    saveItems(updatedItems)
-
-    const originalItem = items.find((i) => i.id === itemId)
-    const updatedItem = updatedItems.find((i) => i.id === itemId)
-    if (originalItem && updatedItem && originalItem.status !== '完了' && updatedItem.status === '完了') {
-      const newCount = updatedItems.filter((i) => i.status === '完了').length
-      showCompletionBanner(updatedItem.title, newCount)
-    }
+    saveItems(updatedItems, undefined, () => {
+      const originalItem = items.find((i) => i.id === itemId)
+      const updatedItem = updatedItems.find((i) => i.id === itemId)
+      if (originalItem && updatedItem && originalItem.status !== '完了' && updatedItem.status === '完了') {
+        const newCount = updatedItems.filter((i) => i.status === '完了').length
+        showCompletionBanner(updatedItem.title, newCount)
+      }
+    })
   }
 
   function deleteAction(itemId, actionId) {
@@ -603,7 +649,7 @@ export default function BucketList({ planned, plan }: {
       )}
 
       {pendingDraft && !showForm && <p role="status">保存中…</p>}
-      {!showForm && draftError && <p role="alert">{draftError} 入力画面を開くと下書きを確認できます。</p>}
+      {!showForm && draftError && <p role="alert">{draftError}</p>}
       {showForm && (
         <div
           className="modal-overlay"
@@ -656,12 +702,7 @@ export default function BucketList({ planned, plan }: {
       {(!auth.currentUser || loadedUid === auth.currentUser.uid) && <ReorderList items={filtered} save={ordered => {
         const slots = new Set(filtered)
         let index = 0
-        try {
-          saveItems(items.map(item => slots.has(item) ? ordered[index++] : item))
-          return true
-        } catch {
-          return false
-        }
+        return saveItems(items.map(item => slots.has(item) ? ordered[index++] : item))
       }}/>}
       {filtered.length === 0 ? (
         <p className="bucket-list__empty">

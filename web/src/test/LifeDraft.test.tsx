@@ -8,7 +8,12 @@ vi.mock('firebase/auth', () => ({
   onAuthStateChanged: (auth, notify) => { notify(auth.currentUser) },
 }))
 vi.mock('firebase/firestore', () => ({
-  doc: vi.fn(), setDoc: write,
+  doc: vi.fn(),
+  runTransaction: async (_, callback) => {
+    let payload
+    await callback({get: async () => ({data: () => ({bucketList: []})}), set: (_, data) => { payload = data }})
+    return write(null, payload)
+  },
   onSnapshot: (_, __, notify) => { notify({ metadata: {}, data: () => ({ bucketList: [] }) }) },
 }))
 
