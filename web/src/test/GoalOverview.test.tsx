@@ -5,7 +5,7 @@ import GoalOverview from '../components/GoalOverview'
 vi.mock('../lib/firebase', () => ({db:{}}))
 vi.mock('firebase/firestore', () => ({
   doc: vi.fn(),
-  onSnapshot: (_:unknown, cb:Function) => {
+  onSnapshot: (_:unknown, cb: (snapshot: { data: () => { bucketList: { id:string; title:string; category:string; status:string }[] } }) => void) => {
     cb({data:() => ({bucketList:[{id:'cloud',title:'水泳',category:'健康',status:'進行中'}]})})
     return () => {}
   }
