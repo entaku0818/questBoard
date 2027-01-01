@@ -17,7 +17,7 @@ export default function GoogleAnalytics() {
             'window.dataLayer=window.dataLayer||[];',
             'function gtag(){dataLayer.push(arguments);}',
             "gtag('js',new Date());",
-            `gtag('config','${GA_ID}');`,
+            `if (!location.pathname.startsWith('/share/') && location.pathname !== '/goals') gtag('config','${GA_ID}');`,
           ].join(''),
         }}
       />

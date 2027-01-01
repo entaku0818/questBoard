@@ -12,6 +12,7 @@ type BucketItem = {
 
 async function fetchShareData(uid: string): Promise<{ bucketList: BucketItem[]; updatedAt: number | null } | null> {
   try {
+    if (!/^v1-[0-9a-f-]{36}$/.test(uid)) return null
     const base = process.env.NEXT_PUBLIC_BASE_URL ?? 'https://myquestboard.entaku.app'
     const res = await fetch(`${base}/api/share/${uid}`, { cache: 'no-store' })
     if (!res.ok) return null
@@ -41,6 +42,7 @@ export async function generateMetadata({ params }: { params: Promise<{ uid: stri
   return {
     title,
     description,
+    robots: {index:false, follow:false},
     alternates: { canonical: `/share/${uid}` },
     openGraph: {
       title,
@@ -68,7 +70,7 @@ export default async function SharePage({ params }: { params: Promise<{ uid: str
     return (
       <div className="share-page share-page--notfound">
         <h1>リストが見つかりませんでした</h1>
-        <p>このリンクは無効か、ユーザーがログインしていない可能性があります。</p>
+        <p>共有が停止されたか、古いリンクです。共有した方に新しいリンクを依頼してください。</p>
         <a href="/" className="btn btn--primary">QuestBoardを使ってみる →</a>
       </div>
     )

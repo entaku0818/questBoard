@@ -2508,3 +2508,11 @@ html:has(.app.board-app), body:has(.app.board-app) {
   .overview .overview-actions button { min-height:40px; font-size:13px; padding:6px; border:0; }
   .overview .entry { padding:4px 0; }
 }
+
+.life-share { width:min(92%,440px); margin:auto; border:0; padding:20px; border-radius:18px; color:var(--text); }
+.life-share[open] { display:grid; gap:12px; max-height:80dvh; overflow:auto; }
+.life-share::backdrop { background:#10263766; }
+.life-share > div { overflow:auto; max-height:35dvh; }
+.life-share label { display:flex; gap:10px; align-items:center; min-height:44px; overflow-wrap:anywhere; }
+.life-share input[readonly] { width:100%; font-size:16px; padding:10px; min-width:0; }
+.life-share input[type=checkbox] { accent-color:var(--accent); width:20px; height:20px; flex:none; }

@@ -2,6 +2,7 @@
 import { useState, useEffect, useRef } from 'react'
 import GoalInputs from './components/GoalInputs'
 import ReorderList from './components/ReorderList'
+import LifeShare from './components/LifeShare'
 import ShareCard from './components/ShareCard'
 import StatsCard from './components/StatsCard'
 import { auth, db } from './lib/firebase'
@@ -72,6 +73,7 @@ export default function BucketList({ planned, plan }: {
 }) {
   const [items, setItems] = useState<BucketItem[]>([])
   const [user, setUser] = useState<User | null>(null)
+  const [shareToken,setShareToken] = useState<string>()
   const [loadedUid, setLoadedUid] = useState<string>()
   const [showStats, setShowStats] = useState(false)
   const [filterStatus, setFilterStatus] = useState('すべて')
@@ -158,6 +160,7 @@ export default function BucketList({ planned, plan }: {
         const newItems = snap.data().bucketList ?? []
         setItems(newItems)
         setLoadedUid(user.uid)
+        setShareToken(snap.data().lifeShare?.token)
         localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
       }
     })
@@ -543,14 +546,7 @@ export default function BucketList({ planned, plan }: {
           <button className="btn" onClick={() => setShowStats((v) => !v)}>
             グラフ
           </button>
-          {user && (
-            <button className="btn" onClick={() => {
-              const url = `${window.location.origin}/share/${user.uid}`
-              navigator.clipboard.writeText(url).then(() => showToast('共有リンクをコピーしました'))
-            }}>
-              共有
-            </button>
-          )}
+          {user && loadedUid === user.uid && <LifeShare uid={user.uid} items={items} token={shareToken}/>}
         </div>
       </div>
 
