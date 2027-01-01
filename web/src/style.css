@@ -2549,3 +2549,9 @@ html:has(.app.board-app), body:has(.app.board-app) {
   .app.board-app .welcome-intro { margin-top:16px; }
   .welcome-intro .welcome-steps, .welcome-intro form { gap:10px; }
 }
+
+.share-card-wrapper .share-privacy {
+  display:flex; align-items:center; gap:8px; min-height:44px; font-size:14px; cursor:pointer;
+}
+.share-card-wrapper .share-privacy input { width:20px; height:20px; accent-color:var(--accent); }
+.share-card-wrapper textarea { width:100%; font-size:16px; }

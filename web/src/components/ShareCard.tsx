@@ -16,7 +16,8 @@ function recordShare() {
   // Firestore（ログイン時）
   const user = auth.currentUser
   if (user) {
-    setDoc(doc(db, 'appStats', 'summary'), { shareTotal: increment(1) }, { merge: true })
+    void setDoc(doc(db, 'appStats', 'summary'), { shareTotal: increment(1) }, { merge: true })
+      .catch(() => { /* A denied analytics write must not interrupt sharing. */ })
   }
 }
 
@@ -44,7 +45,9 @@ import { useState } from 'react'
 
 // ── メインコンポーネント ─────────────────────────────────────────────
 export default function ShareCard({ userName = 'あなた', items = [], completedCount }: ShareCardProps) {
-  const [copied, setCopied] = useState(false)
+  const [hideNames, setHideNames] = useState(false)
+  const [copied, setCopied] = useState('')
+  const [manual, setManual] = useState('')
   const totalCount    = items.length
   const achievedCount = items.filter((i) => i.status === '完了').length
   const pct = totalCount ? Math.round(achievedCount * 100 / totalCount) : 0
@@ -59,7 +62,7 @@ export default function ShareCard({ userName = 'あなた', items = [], complete
 
   // テキストシェア用
   function buildShareText() {
-    const lines = topItems.map((i) => {
+    const lines = (hideNames ? [] : topItems).map((i) => {
       const s = STATUS_ICON[i.status]?.icon ?? '⬜'
       return `${s} ${i.title}`
     })
@@ -73,12 +76,18 @@ export default function ShareCard({ userName = 'あなた', items = [], complete
     ].join('\n')
   }
 
-  function handleCopy() {
+  async function handleCopy() {
+    setManual('')
+    try {
+      await navigator.clipboard.writeText(shareText)
+    } catch {
+      setManual(shareText)
+      return
+    }
+    setCopied(shareText)
+    setTimeout(() => setCopied(''), 2000)
     trackEvent('share', { method: 'copy' })
     recordShare()
-    navigator.clipboard.writeText(buildShareText())
-      .then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) })
-      .catch(() => {/* silent fail */})
   }
 
   const count = completedCount ?? achievedCount
@@ -101,12 +110,22 @@ export default function ShareCard({ userName = 'あなた', items = [], complete
   return (
     <div className="share-card-wrapper">
 
-      <ReviewImage heading={userName + 'の人生リスト'} count={achievedCount} total={totalCount}
-        titles={items.filter(item => item.status === '完了').map(item => item.title)} />
-      <small>テキスト共有には未達成を含む上位5件の目標名が入ります。</small>
+      <ReviewImage externalPrivacy heading={userName + 'の人生リスト'} count={achievedCount} total={totalCount}
+        titles={hideNames ? [] : items.filter(item => item.status === '完了').map(item => item.title)} />
+      {items.length > 0 && <label className="share-privacy">
+        <input type="checkbox" checked={hideNames} onChange={e => {
+          setHideNames(e.target.checked)
+          setManual('')
+          setCopied('')
+        }}/> 画像とテキストで目標名を隠す
+      </label>}
+      <small>{hideNames ? '表示名と達成件数・総件数は共有されます。' : 'テキストには未達成を含む最大5件の目標名が入ります。'}</small>
+      {manual === shareText && <label>コピーできませんでした。以下の文面を選択してください。
+        <textarea rows={5} readOnly value={shareText} onFocus={e => e.target.select()} />
+      </label>}
       <div className="share-card-actions">
         <button className="share-action-btn share-action-btn--primary" onClick={handleCopy}>
-          {copied ? '✅ コピーしました！' : '📋 テキストをコピー'}
+          {copied === shareText ? '✅ コピーしました！' : '📋 テキストをコピー'}
         </button>
         <a
           className="share-action-btn share-action-btn--x"

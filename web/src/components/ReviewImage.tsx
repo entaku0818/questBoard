@@ -8,9 +8,10 @@ type Props = {
   total?: number
   sample?: boolean
   plan?: boolean
+  externalPrivacy?: boolean
 }
 
-export default function ReviewImage({ heading, titles, count, total, sample, plan }: Props) {
+export default function ReviewImage({ heading, titles, count, total, sample, plan, externalPrivacy }: Props) {
   const { color } = useContext(Theme)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [privateMode, hideTitles] = useState(false)
@@ -134,7 +135,7 @@ export default function ReviewImage({ heading, titles, count, total, sample, pla
     <canvas width="1080" height="1080" ref={canvas} role="img"
       aria-label={heading + '、' + count + (plan ? '件の目標。' : '件達成。') + JSON.parse(lines).join('、')}/>
     {!sample && <>
-      {!plan && titles.length > 0 && <label><input type="checkbox" checked={privateMode}
+      {!plan && !externalPrivacy && titles.length > 0 && <label><input type="checkbox" checked={privateMode}
         onChange={e => { setFile(undefined); hideTitles(e.target.checked) }}/> 目標名を隠す</label>}
       <div>
         <button type="button" className="primary" disabled={!file} onClick={share}>画像でシェア</button>
