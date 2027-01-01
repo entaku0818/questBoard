@@ -2334,6 +2334,8 @@ body:has(.welcome-dialog[open]) { overflow:hidden; }
 .goal-share::backdrop { background:#082c2466; }
 .goal-share header { position:sticky; top:0; padding:12px 0; background:white; display:flex; align-items:center; justify-content:space-between; }
 .goal-share .review-image { margin:0 auto 12px; gap:8px; }
+.goal-share .review-image > div { width:100%; }
+.goal-share :is(.link-buttons,.review-image > div) button { flex:1 1 8em; min-height:44px; }
 .goal-share canvas { width:min(100%,36dvh,340px); }
 .goal-share summary { cursor:pointer; font-size:14px; }
 .goal-share label { display:block; padding:6px; overflow-wrap:anywhere; }
@@ -2342,9 +2344,17 @@ body:has(.welcome-dialog[open]) { overflow:hidden; }
 .goal-share header button { flex:none; }
 .goal-share small { color:var(--accent); }
 .welcome-steps .goal-share { width:100%; padding:0; max-height:none; border-radius:0; }
-.welcome-steps .goal-share button { margin:0; font-size:14px; min-height:40px; }
+.welcome-steps .goal-share button { margin:0; font-size:14px; min-height:44px; }
 .welcome-steps .goal-share input[type=checkbox] { width:auto; margin:0; }
 .welcome-steps .goal-share canvas { width:min(100%,30dvh,300px); }
+@media (max-width:540px) {
+  .annual.welcome:not(.welcome-intro) { margin-top:20px; }
+  .welcome:not(.welcome-intro) .welcome-steps { gap:10px; }
+  .welcome:not(.welcome-intro) progress { margin-bottom:4px; }
+  .welcome-steps .goal-share canvas { width:min(100%,26dvh,260px); }
+  .welcome-steps .goal-share p { margin:8px 0; }
+  .welcome-steps .goal-share + .primary { margin-top:0; }
+}
 
 /* Only the interactive board opts into viewport-fit=cover. */
 html:has(.app.board-app), body:has(.app.board-app) {
