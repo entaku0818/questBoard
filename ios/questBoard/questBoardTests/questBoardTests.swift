@@ -79,3 +79,27 @@ extension QuestBoardTests {
         #expect(try decoder.decode(GoalDraft.self, from: JSONEncoder().encode(draft)) == draft)
     }
 }
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test @MainActor func cloudPreservesWebFields() throws {
+        let item = BucketItem(id: "a", title: "旅行", status: "進行中")
+        var row = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(item)) as? [String: Any])
+        row["webOnly"] = "残す"
+        let done = try CloudLife.modify([row], toggle: item, add: [])
+        #expect(done.first?["webOnly"] as? String == "残す")
+        #expect(done.first?["beforeCheck"] as? String == "進行中")
+        #expect(done.first?["status"] as? String == "完了")
+        #expect(throws: CloudLife.Failure.self) { try CloudLife.modify(done, toggle: item, add: []) }
+        let newItem = BucketItem(id: "b", title: "読書")
+        let merged = try CloudLife.modify(done, toggle: nil, add: [item, newItem, newItem])
+        #expect(merged.count == 2)
+        #expect(merged.first?["status"] as? String == "完了")
+        let checked = try JSONDecoder().decode(BucketItem.self, from: JSONSerialization.data(withJSONObject: done[0]))
+        let undone = try CloudLife.modify(merged, toggle: checked, add: [])
+        #expect(undone.first?["status"] as? String == "進行中")
+        #expect(undone.first?["beforeCheck"] == nil)
+        #expect(undone.last?["title"] as? String == "読書")
+    }
+}
+#endif

@@ -67,6 +67,7 @@ struct ContentView: View {
     @State private var editing: BucketItem?
     @State private var deleting: BucketItem?
     @State private var sharing: BucketItem?
+    @State private var cloud = false
     @State private var guide = false
     @State private var addAfterGuide: String?
     @State private var sorting = false
@@ -92,6 +93,13 @@ struct ContentView: View {
                             .font(.largeTitle.bold()).monospacedDigit()
                         ProgressView(value: Double(items.filter(\.isDone).count), total: Double(max(items.count, 1)))
                         Text("この端末に保存中").font(.caption).foregroundStyle(.secondary)
+                        #if os(iOS)
+                        if CloudLife.available {
+                            Button { cloud = true } label: {
+                                Label("Web版の人生リスト", systemImage: "icloud")
+                            }.buttonStyle(.bordered).disabled(!loaded)
+                        }
+                        #endif
                     }
                     .padding(.vertical, 10)
                 }
@@ -146,6 +154,9 @@ struct ContentView: View {
                 Button { add("") } label: { Label("追加", systemImage: "plus") }
                     .accessibilityIdentifier("addGoal").disabled(!loaded)
             }
+            #if os(iOS)
+            .sheet(isPresented: $cloud) { CloudLife(local: items) }
+            #endif
             .sheet(isPresented: $guide, onDismiss: {
                 if let title = addAfterGuide { addAfterGuide = nil; add(title) }
             }) {

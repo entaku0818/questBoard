@@ -16,7 +16,7 @@ import Foundation
 
 /// Firestore `users/{uid}` の中身。
 /// 例: { bucketList: [...], pyramid: {...}, updatedAt: 1736400000000 }
-struct UserData: Codable {
+nonisolated struct UserData: Codable {
     var bucketList: [BucketItem]
     var pyramid: PyramidData
     /// epoch ミリ秒（Web版は Date.now() で書き込む）
@@ -43,7 +43,7 @@ struct UserData: Codable {
 
 // MARK: - やりたいことリスト（bucketList）
 
-struct BucketItem: Codable, Identifiable, Hashable {
+nonisolated struct BucketItem: Codable, Identifiable, Hashable {
     var id: String
     var title: String
     var category: String   // BucketCategory のrawValue（Web互換のためStringで保持）
@@ -92,7 +92,7 @@ struct BucketItem: Codable, Identifiable, Hashable {
 }
 
 /// 各やりたいことにぶら下がる小タスク
-struct BucketAction: Codable, Identifiable, Hashable {
+nonisolated struct BucketAction: Codable, Identifiable, Hashable {
     var id: String
     var text: String
     var done: Bool
@@ -106,7 +106,7 @@ struct BucketAction: Codable, Identifiable, Hashable {
 
 // MARK: - 目標ピラミッド（pyramid / MVPではv1.1。スキーマ互換のため型は用意）
 
-struct PyramidData: Codable, Hashable {
+nonisolated struct PyramidData: Codable, Hashable {
     var dream: [PyramidItem]
     var goal: [PyramidItem]
     var task: [PyramidItem]
@@ -125,20 +125,20 @@ struct PyramidData: Codable, Hashable {
     }
 }
 
-struct PyramidItem: Codable, Identifiable, Hashable {
+nonisolated struct PyramidItem: Codable, Identifiable, Hashable {
     var id: String
     var text: String
 }
 
 // MARK: - 補助 enum（表示・入力用。Web版の固定値に対応）
 
-enum BucketStatus: String, CaseIterable {
+nonisolated enum BucketStatus: String, CaseIterable {
     case notStarted = "未着手"
     case inProgress = "進行中"
     case done       = "完了"
 }
 
-enum BucketCategory: String, CaseIterable {
+nonisolated enum BucketCategory: String, CaseIterable {
     case travel     = "旅行"
     case study      = "学習"
     case experience = "体験"
@@ -147,7 +147,7 @@ enum BucketCategory: String, CaseIterable {
     case other      = "その他"
 }
 
-extension BucketItem {
+nonisolated extension BucketItem {
     /// 不正・未知の値なら nil。表示側でフォールバックする。
     var statusEnum: BucketStatus? { BucketStatus(rawValue: status) }
     var categoryEnum: BucketCategory? { BucketCategory(rawValue: category) }

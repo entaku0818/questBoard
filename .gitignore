@@ -39,3 +39,4 @@ memory/
 *.xcuserstate
 **/DerivedData/
 **/*.xcworkspace/xcshareddata/IDEWorkspaceChecks.plist
+ios/questBoard/questBoard/GoogleService-Info.plist
