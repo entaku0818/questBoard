@@ -1,6 +1,6 @@
 import BoardLoading from './BoardLoading'
 import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, runTransaction, writeBatch, type DocumentReference } from 'firebase/firestore'
+import { collection, doc, onSnapshot, runTransaction, writeBatch } from 'firebase/firestore'
 import { db } from '../lib/firebase'
 import AnnualBoard, { type Goal, type LifeView, type UpdateLife } from './AnnualBoard'
 
@@ -109,31 +109,58 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
     const ref = collection(db, 'users', uid, 'annual')
     const before = new Map(goals.map(g => [identity(g),g]))
     const changes = next.filter(goal => before.get(identity(goal)) !== goal)
-    next.forEach(goal => before.delete(identity(goal)))
-    function writeGoals(writer: { set(ref: DocumentReference, goal: Goal): void; delete(ref: DocumentReference): void }) {
-      for (const goal of changes) {
-        // Optional fields removed during undo must disappear from Firestore as well.
-        writer.set(doc(ref,identity(goal)), JSON.parse(JSON.stringify(goal)))
-      }
-      before.forEach((_, id) => writer.delete(doc(ref,id)))
-    }
+    const retained = new Set(next.map(identity))
+    const removed = goals.filter(goal => !retained.has(identity(goal)))
+    const conflict = new Error('別の端末で目標が更新されました。再接続して最新の内容を確認してください。')
     setStatus('保存中…')
-    if (updateLife) {
-      const userRef = doc(db, 'users', uid)
-      runTransaction(db, async tx => {
-        const user = await tx.get(userRef)
-        const items = user.data()?.bucketList
-        if (Array.isArray(items)) tx.update(userRef, { bucketList:updateLife(items), updatedAt:Date.now() })
-        writeGoals(tx)
-      }).then(onSaved).catch(() => setError('連携を保存できませんでした。接続を確認して再度お試しください。'))
-    } else {
+    if (sorting) {
       const batch = writeBatch(db)
-      if (sorting) {
-        // Reordering must not rewrite photos or overwrite edits on another device.
-        for (const goal of changes) batch.update(doc(ref,identity(goal)), { position:goal.position })
-      } else writeGoals(batch)
-      batch.commit().then(onSaved).catch(() => setError('変更を保存できませんでした。再接続してからもう一度編集してください。'))
+      for (const goal of changes) batch.update(doc(ref,identity(goal)), { position:goal.position })
+      batch.commit().then(onSaved).catch(() => setError('並べ替えを保存できませんでした。再接続してください。'))
+      return true
     }
+
+    runTransaction(db, async tx => {
+      const userRef = doc(db, 'users', uid)
+      const items = updateLife ? (await tx.get(userRef)).data()?.bucketList : undefined
+      const records = [...changes, ...removed]
+      const refs = records.map(goal => doc(ref, identity(goal)))
+      const snapshots = await Promise.all(refs.map(target => tx.get(target)))
+      // Read all touched documents before writing the linked life list or annual records.
+      records.forEach((goal, i) => {
+        const original = before.get(identity(goal))
+        const latest = snapshots[i].data() as Goal | undefined
+        const target = refs[i]
+        if (!original) {
+          if (latest) throw conflict
+          tx.set(target, JSON.parse(JSON.stringify(goal)))
+          return
+        }
+        if (!latest || latest.bucketId !== original.bucketId || identity(latest) !== identity(original)) throw conflict
+        const fields = ['title','month','date','note','photo','position'] as const
+        if (i >= changes.length) {
+          if (fields.some(field => latest[field] !== original[field])) throw conflict
+          tx.delete(target)
+          return
+        }
+        // Undo clears the entire reflection, including fields absent on this device.
+        if (original.date && !goal.date && (['date','note','photo'] as const).some(
+          field => latest[field] !== original[field])) throw conflict
+        if (latest.date !== original.date && (goal.note !== original.note || goal.photo !== original.photo)) throw conflict
+        const merged = {...latest}
+        for (const field of fields) {
+          if (original[field] === goal[field]) continue
+          if (latest[field] !== original[field] && latest[field] !== goal[field]) throw conflict
+          if (goal[field] === undefined) delete merged[field]
+          else Object.assign(merged, {[field]: goal[field]})
+        }
+        tx.set(target, merged)
+      })
+      if (updateLife && Array.isArray(items)) {
+        tx.update(userRef, { bucketList:updateLife(items), updatedAt:Date.now() })
+      }
+    }).then(onSaved).catch(reason => setError(reason === conflict ? conflict.message :
+      '変更を保存できませんでした。再接続してからもう一度編集してください。'))
     return true
   }
 

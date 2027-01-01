@@ -10,7 +10,7 @@ vi.mock('firebase/firestore', () => {
     collection: (_:unknown, ...parts:string[]) => parts.join('/'),
     doc: (path:string,...parts:string[]) => [typeof path === 'string' ? path : '', ...parts].filter(Boolean).join('/'),
     runTransaction: (_:unknown, fn: (tx:unknown) => Promise<void>) =>
-      fn({ get:(id:string) => ({exists:()=>store.has(id), data:()=>store.get(id)}), set,
+      fn({ delete:(id:string)=>store.delete(id), get:(id:string) => ({exists:()=>store.has(id), data:()=>store.get(id)}), set,
         update:(id:string, data:object) => set(id, {...(store.get(id) as object), ...data}) }),
     writeBatch: () => ({set, update:(id:string, data:object) => set(id, {...(store.get(id) as object), ...data}), delete:(id:string)=>store.delete(id),commit:async()=>{}}),
     onSnapshot: (path:string,_:unknown,cb:(snapshot:unknown)=>void) => {
@@ -33,7 +33,7 @@ test('移行時にクラウド側の編集を保持し、年別に保存して�
   expect(store.get('users/alice/annual/'+(year+1)+'-one')).toMatchObject({photo:'photo',note:'感想'})
   expect(localStorage.getItem('questboard-annual-v1')).toBeNull()
   fireEvent.change(screen.getByLabelText('クラウドの予定月'),{target:{value:'6'}})
-  expect(store.get(path)).toMatchObject({month:6})
+  await waitFor(()=>expect(store.get(path)).toMatchObject({month:6}))
   view.unmount()
   render(<SyncedAnnualBoard uid="bob"/>)
   await waitFor(()=>expect(screen.getByText('Googleアカウントに同期済み')).toBeVisible())
@@ -94,10 +94,7 @@ test('別アカウントへの端末リストの自動取り込みを防ぐ',asy
 
 test('クラウド書き込み拒否後に再接続すると目標と予定月が下書きから戻る',async()=>{
   localStorage.clear()
-  const {writeBatch} = await import('firebase/firestore')
-  const batch = writeBatch({} as Parameters<typeof writeBatch>[0])
-  vi.spyOn(batch,'commit').mockRejectedValueOnce(new Error('offline'))
-  vi.spyOn(await import('firebase/firestore'),'writeBatch').mockReturnValueOnce(batch)
+  vi.spyOn(await import('firebase/firestore'),'runTransaction').mockRejectedValueOnce(new Error('offline'))
   render(<SyncedAnnualBoard uid="retry"/>)
   const field = await screen.findByLabelText('目標 1')
   fireEvent.change(field,{target:{value:'映画'}})
@@ -148,4 +145,41 @@ test('確認中に別タブが年間データを変更したら新しい内容�
   fireEvent.click(screen.getByText('端末に残す'))
   await screen.findByText('Googleアカウントに同期済み')
   localStorage.clear()
+})
+
+test('別端末が編集した年間目標の削除を止め、下書きを保持する',async()=>{
+  localStorage.clear()
+  const year = new Date().getFullYear()
+  const path = 'users/erase/annual/'+year+'-a'
+  const goal = {id:'a',year,month:1,title:'旅'}
+  store.set(path,goal)
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  vi.spyOn(window,'confirm').mockReturnValue(true)
+  render(<SyncedAnnualBoard uid="erase"/>)
+  fireEvent.click(await screen.findByText('旅'))
+  fireEvent.change(screen.getByLabelText('やりたいこと'),{target:{value:'書きかけ'}})
+  store.set(path,{...goal,title:'旅の計画'})
+  fireEvent.click(screen.getByText('削除'))
+  await screen.findByText(/別の端末で目標が更新/)
+  expect(store.get(path)).toMatchObject({title:'旅の計画'})
+  expect(localStorage.getItem('questboard-annual-draft:"erase":'+year+':edit:a')).toContain('書きかけ')
+  vi.restoreAllMocks()
+  localStorage.clear()
+})
+
+test('翌年に同じ目標が既にあれば別端末の達成記録を引き継ぎで消さない',async()=>{
+  localStorage.clear()
+  const year = new Date().getFullYear()
+  const path = 'users/carry/annual/'
+  const goal = {id:'a',year,month:1,title:'旅'}
+  store.set(path+year+'-a',goal)
+  vi.spyOn(window,'confirm').mockReturnValue(true)
+  render(<SyncedAnnualBoard uid="carry"/>)
+  const carry = await screen.findByText(/翌年に引き継ぐ/)
+  const next = {...goal,year:year+1,note:'完了',date:(year+1)+'-02-01'}
+  store.set(path+(year+1)+'-a',next)
+  fireEvent.click(carry)
+  await screen.findByText(/別の端末で目標が更新/)
+  expect(store.get(path+(year+1)+'-a')).toEqual(next)
+  vi.restoreAllMocks()
 })

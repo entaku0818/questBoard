@@ -104,8 +104,10 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const [editError, setEditError] = useState('')
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
   const [pendingRecord,setPendingRecord] = useState<Goal>()
+  const [opened, setOpened] = useState<Goal>()
   function openRecord(goal:Goal) {
     if (waiting) return
+    setOpened(data.goals.find(g => g.id === goal.id && g.year === goal.year))
     setBackground(false)
     setPendingRecord(undefined)
     setEditError('')
@@ -239,11 +241,23 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     }
   }
 
+  function currentRecord(goal: Goal) {
+    const latest = data.goals.find(g => g.year === goal.year && g.id === goal.id)
+    const base = opened
+    if (!base || !latest || (['title','month','date','note','photo','bucketId'] as const)
+      .some(field => latest[field] !== base[field])) {
+      setEditError('別の端末で目標が変更されました。閉じて最新の内容を確認してください。')
+      return
+    }
+    return latest
+  }
+
   function toggle(g:Goal) {
     if (waiting) return
     if (g.date) {
-      if (confirm('達成日・写真・感想を削除して未達成に戻しますか？') &&
-        update({ ...g, date: undefined, note: undefined, photo: undefined })) discardRecord(g)
+      if (confirm('達成日・写真・感想を削除して未達成に戻しますか？')) {
+        update({ ...g, date: undefined, note: undefined, photo: undefined }, () => discardRecord(g))
+      }
     } else {
       const date = new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10)
       openRecord({ ...g, date })
@@ -259,8 +273,10 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         e.preventDefault()
         const title = draft.title.trim()
         if (!title || waiting || busy) return
+        const latest = currentRecord(draft)
+        if (!latest) return
         if (cloud) editRecord(draft)
-        update({ ...draft, title }, () => {
+        update({ ...draft, title, position: latest.position }, () => {
           if (pendingRecord) {
             editRecord({...draft,title})
             setDraft(undefined)
@@ -285,7 +301,9 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
           if (!pendingRecord || confirm('達成記録の下書きも破棄しますか？')) discardRecord(draft)
         }}>下書きを破棄</button>
         <div>
-          <button type="button" onClick={() => { if(confirm('この項目を削除しますか？') && save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id))) discardRecord(draft) }}>削除</button>
+          <button type="button" onClick={() => { if (currentRecord(draft) && confirm('この項目を削除しますか？')) {
+            save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id), false, () => discardRecord(draft))
+          } }}>削除</button>
           <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
           <button className="primary" disabled={busy}>保存</button>
         </div>
@@ -408,9 +426,9 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     </article>)}
     <footer>
       {pending.length > 0 && year < 9999 && <button onClick={() => {
-        if (confirm('未達成の' + pending.length + '件を翌年にコピーしますか？ 元の予定は残ります。') &&
-          save([...data.goals, ...pending.map(({position, ...g}) => ({ ...g, year: year+1 }))])) {
-          setMessage((year+1) + '年に引き継ぎました。')
+        if (confirm('未達成の' + pending.length + '件を翌年にコピーしますか？ 元の予定は残ります。')) {
+          save([...data.goals, ...pending.map(({position, ...g}) => ({ ...g, year: year+1 }))], false,
+            () => setMessage((year+1) + '年に引き継ぎました。'))
         }
       }}>未達成の{pending.length}件を翌年に引き継ぐ</button>}
       <p>{cloud?.status ?? 'このブラウザに保存中。ログイン後に取り込むと、目標・感想・写真をGoogleアカウントに紐づけて同期します。'}</p>
