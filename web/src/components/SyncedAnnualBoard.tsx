@@ -126,6 +126,18 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
       const records = [...changes, ...removed]
       const refs = records.map(goal => doc(ref, identity(goal)))
       const snapshots = await Promise.all(refs.map(target => tx.get(target)))
+      // A second device can finish or delete a goal after the carry-over dialog opens.
+      const sources = changes.flatMap(goal => {
+        if (before.has(identity(goal))) return []
+        const source = before.get(identity({...goal, year:goal.year - 1}))
+        return source ? [source] : []
+      })
+      await Promise.all(sources.map(async source => {
+        const current = (await tx.get(doc(ref,identity(source)))).data() as Goal | undefined
+        if (!current || current.date || current.id !== source.id || current.year !== source.year ||
+            current.title !== source.title || current.month !== source.month || current.bucketId !== source.bucketId ||
+            current.note !== source.note || current.photo !== source.photo) throw conflict
+      }))
       // Read all touched documents before writing the linked life list or annual records.
       records.forEach((goal, i) => {
         const original = before.get(identity(goal))

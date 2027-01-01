@@ -227,3 +227,22 @@ test('写真の下書きが容量不足で書けず通信も失敗した場合�
     localStorage.clear()
   }
 })
+
+test('引き継ぎの確認中に別端末で達成した目標は翌年へコピーしない',async()=>{
+  localStorage.clear()
+  const year = new Date().getFullYear()
+  const path = 'users/finished/annual/'
+  const goal = {id:'a',year,month:1,title:'旅行'}
+  store.set(path+year+'-a',goal)
+  vi.spyOn(window,'confirm').mockReturnValue(true)
+  try {
+    render(<SyncedAnnualBoard uid="finished"/>)
+    const button = await screen.findByText(/翌年に引き継ぐ/)
+    const done = {...goal,date:year+'-12-31',note:'行けた'}
+    store.set(path+year+'-a',done)
+    fireEvent.click(button)
+    await screen.findByText(/別の端末で目標が更新/)
+    expect(store.has(path+(year+1)+'-a')).toBe(false)
+    expect(store.get(path+year+'-a')).toEqual(done)
+  } finally { vi.restoreAllMocks() }
+})

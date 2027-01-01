@@ -23,6 +23,38 @@ nonisolated struct AnnualGoal: Codable, Identifiable {
         return goal
     }
 
+    static func carry(_ goals: [AnnualGoal], year: Int, db: Firestore, uid: String) async throws -> Int {
+        let pending = goals.filter { $0.year == year && !$0.done }
+        guard !pending.isEmpty, year < 9999 else { return 0 }
+        let collection = db.collection("users").document(uid).collection("annual")
+        let result = try await db.runTransaction { tx, error -> Any? in
+            do {
+                var additions: [(DocumentReference, [String: Any])] = []
+                for goal in pending {
+                    let target = collection.document("\(year + 1)-\(goal.id)")
+                    if try tx.getDocument(target).exists { continue }
+                    let source = try tx.getDocument(collection.document(goal.key))
+                    guard var data = source.data() else { continue }
+                    let latest = try Self.decode(data, key: source.documentID)
+                    guard !latest.done else { continue }
+                    guard latest.title == goal.title, latest.month == goal.month else {
+                        throw CocoaError(.fileReadUnknown)
+                    }
+                    data["year"] = year + 1
+                    data.removeValue(forKey: "position")
+                    additions.append((target, data))
+                }
+                for (target, data) in additions { tx.setData(data, forDocument: target) }
+                return NSNumber(value: additions.count)
+            } catch let failure {
+                error?.pointee = failure as NSError
+                return nil
+            }
+        }
+        guard let count = result as? NSNumber else { throw CocoaError(.fileWriteUnknown) }
+        return count.intValue
+    }
+
     func move(to month: Int, db: Firestore, uid: String) async throws {
         guard (0...12).contains(month) else { throw CocoaError(.coderInvalidValue) }
         let ref = db.collection("users").document(uid).collection("annual").document(key)
@@ -48,6 +80,9 @@ struct AnnualBoard: View {
     @State private var listener: ListenerRegistration?
     @State private var session = UUID()
     @State private var status = ""
+    @State private var carryCandidates: [AnnualGoal] = []
+    @State private var confirmCarry = false
+    @State private var carryMessage = ""
     @State private var composing = false
     @State private var saving = false
     @State private var failed = false
@@ -61,13 +96,13 @@ struct AnnualBoard: View {
                 HStack {
                     Button { year -= 1 } label: {
                         Image(systemName: "chevron.left").frame(width: 44, height: 44)
-                    }.accessibilityLabel("前年")
+                    }.accessibilityLabel("前年").disabled(year <= 1)
                     Spacer()
                     Text("\(String(year))年").font(.title2.bold())
                     Spacer()
                     Button { year += 1 } label: {
                         Image(systemName: "chevron.right").frame(width: 44, height: 44)
-                    }.accessibilityLabel("翌年")
+                    }.accessibilityLabel("翌年").disabled(year >= 9999)
                 }.buttonStyle(.borderless)
                 if let goals {
                     let fraction = Double(done) / Double(max(goals.count, 1))
@@ -78,6 +113,7 @@ struct AnnualBoard: View {
                     }
                     ProgressView(value: fraction)
                 }
+                if !carryMessage.isEmpty { Text(carryMessage).font(.footnote) }
                 if saving { ProgressView("保存中…") }
                 if !status.isEmpty {
                     Text(status).font(.footnote)
@@ -97,6 +133,20 @@ struct AnnualBoard: View {
                     }
                 }
             }
+            if let goals, previewGoals == nil, year < 9999, goals.contains(where: { !$0.done }) {
+                Section {
+                    Button {
+                        carryCandidates = goals.filter { !$0.done }
+                        confirmCarry = true
+                    } label: { Label("未達成の目標を翌年に引き継ぐ", systemImage: "calendar.badge.plus") }
+                    .disabled(!status.isEmpty)
+                }
+            }
+        }
+        .confirmationDialog("未達成の目標を翌年にコピーしますか？", isPresented: $confirmCarry) {
+            Button("\(String(year + 1))年に引き継ぐ") { carryForward() }
+        } message: {
+            Text("元の予定は残ります。翌年に登録済みの目標や、すでに達成した目標は除きます。")
         }
         .navigationTitle("年間ボード")
         .toolbar {
@@ -109,11 +159,27 @@ struct AnnualBoard: View {
         .sheet(isPresented: $composing) { AnnualComposer(uid: uid, year: year) }
         .disabled(saving)
         .onAppear(perform: listen)
-        .onChange(of: year) { _, _ in listen() }
+        .onChange(of: year) { _, _ in carryMessage = ""; listen() }
         .onDisappear { session = UUID(); listener?.remove(); listener = nil }
         .alert("予定月を保存できませんでした", isPresented: $failed) {
             Button("最新の内容を確認", action: listen)
         } message: { Text("接続状態や別端末での変更を確認してください。") }
+    }
+
+    private func carryForward() {
+        guard !saving, Auth.auth().currentUser?.uid == uid else { return }
+        saving = true
+        carryMessage = ""
+        let selected = carryCandidates
+        Task {
+            defer { saving = false }
+            do {
+                let count = try await AnnualGoal.carry(selected, year: year, db: Firestore.firestore(), uid: uid)
+                carryMessage = count > 0 ? "\(String(year + 1))年に\(count)件引き継ぎました。" : "新しく引き継ぐ目標はありません。"
+            } catch {
+                carryMessage = "引き継げませんでした。通信状態と最新の目標を確認して再試行してください。"
+            }
+        }
     }
 
     private func row(_ goal: AnnualGoal) -> some View {

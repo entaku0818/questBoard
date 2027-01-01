@@ -31,7 +31,7 @@ final class CloudEmulatorTests: XCTestCase {
         let uid = account.user.uid
         let ref = db.collection("users").document(uid)
         let annual = try await ref.collection("annual").whereField("year", isEqualTo: 2027).getDocuments(source: .server)
-        let doc = try XCTUnwrap(annual.documents.first)
+        let doc = try XCTUnwrap(annual.documents.first { $0.documentID == "2027-life-web" })
         let goal = try AnnualGoal.decode(doc.data(), key: doc.documentID)
         XCTAssertTrue(goal.done)
         XCTAssertEqual(goal.note, "感想")
@@ -41,6 +41,13 @@ final class CloudEmulatorTests: XCTestCase {
             try await goal.move(to: 6, db: db, uid: uid)
             XCTFail("Stale update should be rejected")
         } catch { }
+        let past = try await ref.collection("annual").whereField("year", isEqualTo: 2026).getDocuments(source: .server)
+        let records = try past.documents.map { try AnnualGoal.decode($0.data(), key: $0.documentID) }
+        try await ref.collection("annual").document("2026-late").updateData(["date": "2026-12-31"])
+        let copied = try await AnnualGoal.carry(records, year: 2026, db: db, uid: uid)
+        XCTAssertEqual(copied, 1)
+        let repeated = try await AnnualGoal.carry(records, year: 2026, db: db, uid: uid)
+        XCTAssertEqual(repeated, 0)
         let draft = AnnualDraft(text: "  花見 \r\n\n  登山 ", month: 4)
         try await draft.submit(db: db, uid: uid, year: 2027)
         try await draft.submit(db: db, uid: uid, year: 2027)

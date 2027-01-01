@@ -29,6 +29,14 @@ try {
   const annual = doc(ref,'annual','2027-life-web')
   const record = {id:'life-web',title:'読書',year:2027,month:3,bucketId:'web',date:'2027-04-20',note:'感想',photo:'data:image/jpeg;base64,YQ==',position:4}
   await setDoc(annual,record)
+  const carry = {id:'carry',year:2026,month:7,title:'島旅',bucketId:'other',position:3}
+  const existing = {...carry,id:'existing',title:'京都'}
+  const protectedGoal = {...existing,year:2027,title:'京都の夏',date:'2027-07-02',note:'大切な感想',photo:'記録'}
+  const completed = {...carry,id:'completed',date:'2026-07-11'}
+  const late = {...carry,id:'late'}
+  for (const row of [carry,existing,protectedGoal,completed,late]) {
+    await setDoc(doc(ref,'annual',row.year+'-'+row.id),row)
+  }
   let observed = false
   let failure
   stop = onSnapshot(ref, snapshot => {
@@ -55,13 +63,19 @@ try {
   assert.equal(final.bucketList[2].title,'散歩')
   assert.deepEqual((await getDocFromServer(annual)).data(),{...record,month:5})
   const saved = await getDocsFromServer(collection(ref,'annual'))
-  const added = saved.docs.filter(d=>d.id!==annual.id).sort((a,b)=>a.id.localeCompare(b.id))
+  const added = saved.docs.filter(d=>d.id!==annual.id && d.data().year===2027 && !d.data().bucketId).sort((a,b)=>a.id.localeCompare(b.id))
   assert.deepEqual(added.map(d=>d.data().title),['花見','登山'])
   for (const entry of added) {
     assert.equal(entry.data().month,4)
     assert.equal(entry.data().year,2027)
     assert.equal(entry.id,'2027-'+entry.data().id)
   }
+  const byId = Object.fromEntries(saved.docs.map(d=>[d.id,d.data()]))
+  assert.deepEqual(byId['2026-carry'],carry)
+  assert.deepEqual(byId['2027-carry'],{id:'carry',year:2027,month:7,title:'島旅',bucketId:'other'})
+  assert.deepEqual(byId['2027-existing'],protectedGoal)
+  assert.equal(byId['2027-completed'],undefined)
+  assert.equal(byId['2027-late'],undefined)
   console.log('Web → iOS → Web round trip passed')
 } finally {
   stop?.()
