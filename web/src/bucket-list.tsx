@@ -116,6 +116,7 @@ export default function BucketList({ planned, plan }: {
   }
   const formKey = (id:string | null) => id === null ? 'new' : 'edit:'+id
   function openForm(id:string | null, initial:typeof form) {
+    if (pendingDraft) return
     setEditingId(id)
     setShowForm(true)
     setDraftError('')
@@ -167,19 +168,37 @@ export default function BucketList({ planned, plan }: {
     return unsub
   }, [user])
 
-  function saveItems(newItems: BucketItem[]) {
+  const [pendingDraft, setPendingDraft] = useState<string | null>(null)
+  function saveItems(newItems: BucketItem[], draftKey?: string, onSaved?: () => void) {
     // A manual status change supersedes the annual completion.
     newItems = newItems.map(item => {
       if (!item.beforeAnnual || item.status === '完了') return item
       const { beforeAnnual, ...manual } = item
       return manual
     })
-    if (!user) localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
-    setItems(newItems)
-    if (user) {
-      setDoc(doc(db, 'users', user.uid), { bucketList: newItems, updatedAt: Date.now() }, { merge: true })
-        .catch(() => setSyncError('人生リストを保存できませんでした。再読み込みして内容をご確認ください。'))
+    const failed = () => {
+      if (draftKey) {
+        setPendingDraft(null)
+        setDraftError('保存できませんでした。通信状態や空き容量を確認して再試行してください。')
+      } else setSyncError('人生リストを保存できませんでした。再読み込みして内容をご確認ください。')
     }
+    try {
+      if (!user) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems))
+        setItems(newItems)
+        if (draftKey) writeDraft(draftKey, '')
+        onSaved?.()
+      } else {
+        if (draftKey) setPendingDraft(draftKey)
+        setDoc(doc(db, 'users', user.uid), { bucketList: newItems, updatedAt: Date.now() }, { merge: true })
+          .then(() => {
+            if (!draftKey) return
+            setPendingDraft(null)
+            writeDraft(draftKey, '')
+            onSaved?.()
+          }, failed)
+      }
+    } catch { failed() }
   }
 
   // Escキーでシェアカードモーダルを閉じる
@@ -214,28 +233,28 @@ export default function BucketList({ planned, plan }: {
   const handleSubmit = (e) => {
     e.preventDefault()
     const trimmed = form.title.trim()
-    if (!trimmed || tooLong) return
+    if (!trimmed || tooLong || pendingDraft) return
 
+    const element = e.currentTarget
+    const keepAdding = e.nativeEvent.submitter?.value === 'continue'
     if (editingId !== null) {
       saveItems(items.map((item) =>
         item.id === editingId ? { ...item, ...form, title: trimmed, status: form.status as Status } : item
-      ))
-    } else {
-      const additions = titles.map((title): BucketItem => ({
-        ...form, title, id: crypto.randomUUID(),
-        status: form.status as Status,
-        createdAt: new Date().toISOString(),
-      }))
-      saveItems([...items, ...additions])
-      writeDraft('new','')
-      if (e.nativeEvent.submitter?.value === 'continue') {
-        setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
-        e.currentTarget.querySelector('input').focus()
-        return
-      }
+      ), formKey(editingId), closeForm)
+      return
     }
-    if (editingId !== null) writeDraft(formKey(editingId),'')
-    closeForm()
+    const additions = titles.map((title): BucketItem => ({
+      ...form, title, id: crypto.randomUUID(),
+      status: form.status as Status,
+      createdAt: new Date().toISOString(),
+    }))
+    saveItems([...items, ...additions], 'new', () => {
+      if (!keepAdding) return closeForm()
+      setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
+      const focus = () => element.querySelector('input')?.focus()
+      if (user) requestAnimationFrame(focus)
+      else focus()
+    })
   }
 
   const handleEdit = (item) => {
@@ -366,9 +385,10 @@ export default function BucketList({ planned, plan }: {
       id: crypto.randomUUID(), title, category: 'その他', deadline: '', notes: '',
       status: '未着手', createdAt: new Date().toISOString(),
     }))
-    saveItems([...items, ...additions])
-    changeRapid('')
-    rapidField.current?.focus()
+    saveItems([...items, ...additions], 'rapid', () => {
+      setRapidInput('')
+      rapidField.current?.focus()
+    })
   }
 
   if (syncError) return <p role="alert">{syncError}</p>
@@ -400,7 +420,7 @@ export default function BucketList({ planned, plan }: {
           <div className="onboarding__input-wrap">
             <GoalInputs rows={rapidInput.split('\n')} change={rows => changeRapid(rows.join('\n'))}
               limit={100} firstRef={rapidField} autoFocus/>
-            <button className="onboarding__add-btn" disabled={!rapidTitles.length || rapidTooLong} onClick={addRapidItem}>
+            <button className="onboarding__add-btn" disabled={!!pendingDraft || !rapidTitles.length || rapidTooLong} onClick={addRapidItem}>
               {rapidTitles.length > 1 ? rapidTitles.length+'件追加' : '追加'}
             </button>
           </div>
@@ -582,6 +602,8 @@ export default function BucketList({ planned, plan }: {
         </div>
       )}
 
+      {pendingDraft && !showForm && <p role="status">保存中…</p>}
+      {!showForm && draftError && <p role="alert">{draftError} 入力画面を開くと下書きを確認できます。</p>}
       {showForm && (
         <div
           className="modal-overlay"
@@ -592,7 +614,8 @@ export default function BucketList({ planned, plan }: {
               <h3>{editingId !== null ? '編集' : '新規追加'}</h3>
               <button className="modal-close-btn" onClick={closeForm} title="閉じる">✕</button>
             </div>
-            <form className="bucket-list__form" onSubmit={handleSubmit}>
+            {pendingDraft && <p role="status">保存中…</p>}
+            <form inert={!!pendingDraft} className="bucket-list__form" onSubmit={handleSubmit}>
               {editingId !== null ? <input type="text" placeholder="タイトル *" value={form.title}
                 onChange={e => changeForm({ ...form, title:e.target.value })} required maxLength={100} autoFocus/>
                 : <GoalInputs rows={form.title.split('\n')} limit={100} autoFocus
@@ -618,8 +641,8 @@ export default function BucketList({ planned, plan }: {
               />
               {draftError ? <small role="alert">{draftError}</small> : <small>入力内容はこのブラウザに自動保存されます。</small>}
               <div className="bucket-list__form-actions">
-                <button type="submit" className="btn btn--primary" disabled={!titles.length || tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
-                {editingId === null && <button type="submit" value="continue" disabled={!titles.length || tooLong} className="btn">保存して続ける</button>}
+                <button type="submit" className="btn btn--primary" disabled={!!pendingDraft || !titles.length || tooLong}>{titles.length > 1 ? titles.length+'件保存' : '保存'}</button>
+                {editingId === null && <button type="submit" value="continue" disabled={!!pendingDraft || !titles.length || tooLong} className="btn">保存して続ける</button>}
                 <button type="button" className="btn" onClick={closeForm}>閉じる</button>
                 <button type="button" className="btn" onClick={() => { writeDraft(formKey(editingId),''); closeForm() }}>
                   下書きを破棄

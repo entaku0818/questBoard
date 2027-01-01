@@ -116,3 +116,18 @@ test('人生リストの追加を開き直すと目標とメモが戻り、保�
   fireEvent.click(screen.getByText('＋ 追加'))
   expect(screen.getByLabelText('目標 1')).toHaveValue('')
 })
+
+test('端末の容量不足で登録に失敗したら入力を残して再試行できる', () => {
+  localStorage.clear()
+  render(<BucketList/>)
+  const input = screen.getByLabelText('目標 1')
+  fireEvent.change(input,{target:{value:'海を見る'}})
+  const spy = vi.spyOn(Storage.prototype,'setItem').mockImplementationOnce(() => { throw new Error('quota') })
+  fireEvent.click(screen.getByText('追加'))
+  spy.mockRestore()
+  expect(input).toHaveValue('海を見る')
+  expect(screen.getByRole('alert')).toHaveTextContent('再試行')
+  fireEvent.click(screen.getByText('追加'))
+  expect(input).toHaveValue('')
+  expect(localStorage.getItem('questboard-life-draft:null:rapid')).toBeNull()
+})
