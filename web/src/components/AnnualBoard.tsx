@@ -40,7 +40,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   owner?: string
   login?: React.ReactNode
   life?: LifeView
-  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean, onSaved?: () => void) => boolean; status: string }
+  cloud?: { goals: Goal[]; save: (next: Goal[], updateLife?: UpdateLife, sorting?: boolean, onSaved?: () => void, onFailure?: (reason:string) => void) => boolean; status: string }
 }) {
   const [importing, setImporting] = useState(() => !cloud && guestImportInProgress())
   const signedIn = !!cloud
@@ -102,6 +102,13 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     return () => { activeRecord.current = undefined }
   }, [draft])
   const [editError, setEditError] = useState('')
+  const [recordFailure,setRecordFailure] = useState('')
+  const [unsaved,setUnsaved] = useState(false)
+  function closeRecord() {
+    if (unsaved && !confirm('下書きを保存できていません。閉じると今回の変更が失われます。閉じますか？')) return
+    setUnsaved(false)
+    setDraft(undefined)
+  }
   const editKey = (g:Goal) => prefix + g.year + ':edit:' + g.id
   const [pendingRecord,setPendingRecord] = useState<Goal>()
   const [conflicting,setConflicting] = useState<string[]>([])
@@ -110,6 +117,8 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     if (waiting) return
     const original = data.goals.find(g => g.id === goal.id && g.year === goal.year)
     setOpened(original)
+    setRecordFailure('')
+    setUnsaved(false)
     setConflicting([])
     setBackground(false)
     setPendingRecord(undefined)
@@ -163,11 +172,13 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         changes[field] = values[field] ?? null
       }
       localStorage.setItem(editKey(goal), JSON.stringify({id,year,edits,recordDate:date,...changes}))
+      setUnsaved(false)
       setEditError('')
-    } catch { setEditError('下書きを保存できません。ブラウザの空き容量をご確認ください。') }
+    } catch { setUnsaved(true); setEditError('下書きを保存できません。ブラウザの空き容量をご確認ください。') }
   }
   function discardRecord(goal:Goal) {
     try { localStorage.removeItem(editKey(goal)) } catch { setMessage('下書きを削除できませんでした。') }
+    setUnsaved(false)
     setDraft(undefined)
   }
   const [busy, setBusy] = useState(false)
@@ -213,10 +224,15 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         if (!onSaved) return cloud.save(next,updateLife,sorting)
         setWaiting(true)
         setBackground(false)
+        setRecordFailure('')
         const accepted = cloud.save(next,updateLife,sorting,() => {
           setWaiting(false)
           onSaved()
-        })
+        }, draft ? reason => {
+          setWaiting(false)
+          setBackground(false)
+          setRecordFailure(reason)
+        } : undefined)
         if (!accepted) setWaiting(false)
         return accepted
       }
@@ -260,9 +276,11 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       const scale = Math.min(1, 640 / Math.max(bitmap.width, bitmap.height))
       canvas.width = Math.max(1, Math.round(bitmap.width * scale))
       canvas.height = Math.max(1, Math.round(bitmap.height * scale))
-      canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-      bitmap.close()
+      try {
+        canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+      } finally { bitmap.close() }
       const photo = canvas.toDataURL('image/jpeg', 0.72)
+      if (!photo.startsWith('data:image/jpeg;base64,')) throw new Error('Image encoding failed')
       const latest = activeRecord.current
       if (latest && draft && editKey(latest) === editKey(draft)) editRecord({ ...latest, photo })
     } catch {
@@ -295,10 +313,10 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
     }
   }
 
-  const editor = draft && !background && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={e => { if (waiting || busy) e.preventDefault(); else setDraft(undefined) }}>
+  const editor = draft && !background && <dialog ref={el => { if (el && !el.open) el.showModal() }} onCancel={e => { e.preventDefault(); if (!waiting && !busy) closeRecord() }}>
       {waiting && <>
-        <p role="status">保存中… 完了するまで下書きを保持します。</p>
-        <button type="button" onClick={() => setBackground(true)}>閉じて待つ</button>
+        <p role="status">{unsaved ? '保存中… このページを離れないでください。' : '保存中… 完了するまで下書きを保持します。'}</p>
+        {!unsaved && <button type="button" onClick={() => setBackground(true)}>閉じて待つ</button>}
       </>}
       {conflicting.length > 0 && <section>
         <p role="alert">保存済みの内容と下書きが異なります（{conflicting.join('・')}）。どちらを使いますか？</p>
@@ -336,9 +354,10 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         {draft.date !== undefined && <>
           <label>達成日<input required type="date" value={draft.date} onChange={e => editRecord({...draft,date:e.target.value})}/></label>
           <label>感想<textarea value={draft.note ?? ''} onChange={e => editRecord({...draft,note:e.target.value})}/></label>
-          <label>写真<input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; if(file) void attach(file) }}/></label>
+          <label>写真<input type="file" accept="image/*" disabled={busy} onChange={e => { const file=e.target.files?.[0]; e.target.value=''; if(file) void attach(file) }}/></label>
           {draft.photo && <><img src={draft.photo} alt="写真のプレビュー"/><button type="button" onClick={() => editRecord({...draft,photo:undefined})}>写真を外す</button></>}
         </>}
+        {recordFailure && <p role="alert">{recordFailure}</p>}
         {editError ? <p role="alert">{editError}</p> : <small>閉じても下書きはこのブラウザに残ります。</small>}
         {message && <p role="alert">{message}</p>}
         <button type="button" disabled={busy} onClick={() => {
@@ -348,7 +367,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
           <button type="button" onClick={() => { if (currentRecord(draft) && confirm('この項目を削除しますか？')) {
             save(data.goals.filter(g => g.year !== draft.year || g.id !== draft.id), false, () => discardRecord(draft))
           } }}>削除</button>
-          <button type="button" onClick={() => setDraft(undefined)}>閉じる</button>
+          <button type="button" disabled={busy} onClick={closeRecord}>閉じる</button>
           <button className="primary" disabled={busy}>保存</button>
         </div>
       </form>
@@ -420,7 +439,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       <h3>{month ? months[month]+'に達成したこと' : '年間の達成記録'} · {records.length}件</h3>
     </section>}
     {!review && <>
-      {waiting && !editor && <p role="status">保存中… 完了するまで下書きを保持します。</p>}
+      {waiting && !editor && <p role="status">{unsaved ? '保存中… このページを離れないでください。' : '保存中… 完了するまで下書きを保持します。'}</p>}
       <form className="annual-add" inert={waiting} onSubmit={e => {
         e.preventDefault()
         if (!titles.length || tooLong || waiting) return

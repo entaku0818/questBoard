@@ -258,7 +258,7 @@ test('目標名だけの下書きを復元しても別端末で更新した感�
   expect(screen.getByLabelText('感想')).toHaveValue('最新')
   expect(screen.getByAltText('写真のプレビュー')).toHaveAttribute('src','new')
   fireEvent.click(screen.getByText('保存'))
-  expect(save).toHaveBeenCalledWith([expect.objectContaining({...latest,title:'旅の記録'})],undefined,false,expect.any(Function))
+  expect(save).toHaveBeenCalledWith([expect.objectContaining({...latest,title:'旅の記録'})],undefined,false,expect.any(Function),expect.any(Function))
 })
 
 test('下書きと保存済みの感想が競合した場合は明示的に選ぶまで書き込まない', () => {

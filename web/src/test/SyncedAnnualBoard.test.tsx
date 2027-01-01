@@ -183,3 +183,47 @@ test('翌年に同じ目標が既にあれば別端末の達成記録を引き�
   expect(store.get(path+(year+1)+'-a')).toEqual(next)
   vi.restoreAllMocks()
 })
+
+test('写真の下書きが容量不足で書けず通信も失敗した場合、入力を残して再送できる',async()=>{
+  localStorage.clear()
+  const year = new Date().getFullYear()
+  const path = 'users/photo-retry/annual/'+year+'-a'
+  const goal = {id:'a',year,month:1,title:'星空'}
+  store.set(path,goal)
+  HTMLDialogElement.prototype.showModal = function () { this.open = true }
+  const photo = 'data:image/jpeg;base64,YQ=='
+  const close = vi.fn()
+  vi.stubGlobal('createImageBitmap',async()=>({width:800,height:600,close}))
+  vi.spyOn(HTMLCanvasElement.prototype,'getContext').mockReturnValue({drawImage:vi.fn()} as unknown as CanvasRenderingContext2D)
+  vi.spyOn(HTMLCanvasElement.prototype,'toDataURL').mockReturnValue(photo)
+  const confirm = vi.spyOn(window,'confirm').mockReturnValue(false)
+  const write = Storage.prototype.setItem
+  vi.spyOn(Storage.prototype,'setItem').mockImplementation(function(this:Storage,key,value) {
+    if (value.includes(photo)) throw new DOMException('full','QuotaExceededError')
+    write.call(this,key,value)
+  })
+  try {
+    vi.spyOn(await import('firebase/firestore'),'runTransaction').mockRejectedValueOnce(new Error('offline'))
+    render(<SyncedAnnualBoard uid="photo-retry"/>)
+    fireEvent.click(await screen.findByLabelText('星空を達成'))
+    fireEvent.change(screen.getByLabelText('写真'),{target:{files:[new File(['a'],'sky.jpg')]}})
+    expect(await screen.findByAltText('写真のプレビュー')).toHaveAttribute('src',photo)
+    expect(close).toHaveBeenCalledOnce()
+    fireEvent.change(screen.getByLabelText('感想'),{target:{value:'流れ星を見た'}})
+    expect(screen.getByText(/下書きを保存できません/)).toBeVisible()
+    fireEvent.click(screen.getByText('保存'))
+    expect(await screen.findByText(/変更を保存できませんでした/)).toBeVisible()
+    expect(store.get(path)).toEqual(goal)
+    fireEvent.click(screen.getByText('閉じる'))
+    expect(confirm).toHaveBeenCalledOnce()
+    expect(screen.getByLabelText('感想')).toHaveValue('流れ星を見た')
+    expect(screen.getByAltText('写真のプレビュー')).toHaveAttribute('src',photo)
+    fireEvent.click(screen.getByText('保存'))
+    await waitFor(()=>expect(store.get(path)).toMatchObject({photo,note:'流れ星を見た'}))
+    expect(screen.queryByLabelText('感想')).toBeNull()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    localStorage.clear()
+  }
+})

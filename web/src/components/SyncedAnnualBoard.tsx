@@ -104,7 +104,7 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
     return () => { cancelled = true; unsubscribe?.() }
   }, [uid, attempt, choice])
 
-  function save(next: Goal[], updateLife?: UpdateLife, sorting = false, onSaved?: () => void) {
+  function save(next: Goal[], updateLife?: UpdateLife, sorting = false, onSaved?: () => void, onFailure?: (reason:string) => void) {
     if (!goals) return false
     const ref = collection(db, 'users', uid, 'annual')
     const before = new Map(goals.map(g => [identity(g),g]))
@@ -159,8 +159,16 @@ export default function SyncedAnnualBoard({ uid, life }: { uid: string; life?: L
       if (updateLife && Array.isArray(items)) {
         tx.update(userRef, { bucketList:updateLife(items), updatedAt:Date.now() })
       }
-    }).then(onSaved).catch(reason => setError(reason === conflict ? conflict.message :
-      '変更を保存できませんでした。再接続してからもう一度編集してください。'))
+    }).then(onSaved).catch(reason => {
+      if (onFailure) {
+        setStatus('変更は未保存です')
+        onFailure(reason === conflict ? '別の端末で目標が更新されました。閉じて最新の内容を確認してください。' :
+          '変更を保存できませんでした。接続を確認して、もう一度お試しください。')
+        return
+      }
+      setError(reason === conflict ? conflict.message :
+        '変更を保存できませんでした。再接続してからもう一度編集してください。')
+    })
     return true
   }
 
