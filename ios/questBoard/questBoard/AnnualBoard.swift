@@ -208,9 +208,10 @@ struct AnnualBoard: View {
 
     private func recordButton(_ goal: AnnualGoal) -> some View {
         Button { recording = goal } label: {
-            Label(goal.done ? "記録を編集" : "達成を記録", systemImage: "checkmark.circle")
+            Text(goal.done ? "記録を編集" : "達成を記録")
                 .fixedSize(horizontal: true, vertical: false).frame(minHeight: 44)
         }.buttonStyle(.borderless)
+        .accessibilityHint(goal.title)
     }
 
     private func monthMenu(_ goal: AnnualGoal) -> some View {
@@ -226,7 +227,7 @@ struct AnnualBoard: View {
                     }
                 }.disabled(month == goal.month)
             }
-        } label: { Label("予定月を変更", systemImage: "calendar").frame(minHeight: 44) }
+        } label: { Text("予定月を変更").fixedSize(horizontal: true, vertical: false).frame(minHeight: 44) }
         .buttonStyle(.borderless).disabled(!status.isEmpty)
     }
 
