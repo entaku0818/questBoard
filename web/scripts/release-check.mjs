@@ -53,3 +53,18 @@ await check('Account deletion availability', async () => {
   })
   if (response.status !== 204) return 'HTTP ' + response.status
 })
+
+for (const [path, title, marker] of [
+  ['/support', 'サポート', 'id="public-contact"'],
+  ['/privacy', 'プライバシーポリシー', 'href="/support#contact"'],
+]) {
+  await check('Store URL ' + path, async () => {
+    const response = await fetch('https://myquestboard.entaku.app' + path, {
+      redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000)
+    })
+    if (response.status !== 200) return 'HTTP ' + response.status
+    const html = await response.text()
+    if (!html.includes('<h1>' + title + '</h1>')) return 'unexpected page'
+    if (!html.includes(marker)) return 'public contact link missing'
+  })
+}

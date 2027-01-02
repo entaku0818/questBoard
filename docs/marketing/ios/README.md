@@ -30,3 +30,9 @@ macOSのsipsで撮影済みの8枚を検査し、原稿と審査資料を新し�
 - [ ] 提出ビルドと画像・説明を照合し、ビルド選択、輸出コンプライアンス、審査担当者の連絡先を確認する。内部テストと審査提出は個別に扱う。
 
 参照先は[Appleの掲載情報仕様](https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information/)、[画像仕様](https://developer.apple.com/help/app-store-connect/reference/screenshot-specifications/)、[審査ガイドライン](https://developer.apple.com/app-store/review/guidelines/)。
+
+### 一般向け問い合わせ窓口の設定
+
+公開が承認されたメールアドレス（mailto: なし）または HTTPS フォームの URL を Vercel の本番環境変数 `QUESTBOARD_SUPPORT_CONTACT` に設定し、再デプロイする。値は公開ページに表示されるため、認証情報や非公開 URL を含めない。未設定時は TestFlight の案内だけが表示される。
+
+リポジトリ直下で `node web/scripts/release-check.mjs` を実行し、/privacy から /support#contact へのリンクと /support に一般向け連絡先があることを確認する。リンク先の受信確認は別途必要。窓口で取り扱う情報を公開ポリシーと申告内容に反映する。

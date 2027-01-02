@@ -6,7 +6,23 @@ export const metadata = {
   alternates: { canonical: '/support' },
 }
 
+function publicContact() {
+  const value = process.env.QUESTBOARD_SUPPORT_CONTACT?.trim()
+  if (!value) return null
+  if (/^[a-z0-9._+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(value)) {
+    return <a id="public-contact" href={'mailto:'+value}>{value}</a>
+  }
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'https:' && !url.username && !url.password) {
+      return <a id="public-contact" href={url.href} rel="noreferrer">お問い合わせフォームを開く</a>
+    }
+  } catch { return null }
+  return null
+}
+
 export default function Support() {
+  const contact = publicContact()
   return <main className="quest-help">
     <Link href="/">QuestBoard</Link>
     <h1>サポート</h1>
@@ -30,7 +46,8 @@ export default function Support() {
       : <p>現在、アプリからのアカウント削除は準備中です。</p>}
     <h2 id="contact">お問い合わせ</h2>
     <p>発生した日時、端末、OS、操作手順をお知らせください。パスワードや認証コード、非公開の目標や写真は送らないでください。</p>
-    <p>TestFlightアプリでQuestBoardを選び、「ベータフィードバックを送信」からご連絡ください。</p>
+    {contact && <p>{contact}</p>}
+    <p>ベータ版をご利用の方は、TestFlightアプリでQuestBoardを選び、「ベータフィードバックを送信」からご連絡ください。</p>
     <footer><Link href="/privacy">プライバシーポリシー</Link></footer>
   </main>
 }

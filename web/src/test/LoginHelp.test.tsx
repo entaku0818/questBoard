@@ -34,3 +34,19 @@ test('削除機能の提供状況に合わせて案内を切り替える', () =>
   expect(screen.queryByText(/アカウント削除は準備中/)).toBeNull()
   expect(screen.getByText(/本人確認に進んでください/)).toBeVisible()
 })
+
+test.each([
+  ['help@example.org','mailto:help@example.org'],
+  ['https://example.org/help','https://example.org/help'],
+  [undefined,null],
+  ['javascript:alert(1)',null],
+  ['https://user:pass@example.org',null],
+  ['help@example.org?bcc=other@example.org',null],
+])('一般向け連絡先の設定を確認する %s', (contact, href) => {
+  vi.stubEnv('QUESTBOARD_SUPPORT_CONTACT',contact)
+  render(<Support/>)
+  expect(screen.getByText(/ベータフィードバック/)).toBeVisible()
+  const link = document.getElementById('public-contact')
+  if (href) expect(link).toHaveAttribute('href',href)
+  else expect(link).toBeNull()
+})
