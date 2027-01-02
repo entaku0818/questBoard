@@ -2279,6 +2279,8 @@ button:hover { background: var(--accent-hover); }
   .board-app .palette button:focus-visible { box-shadow:0 0 0 2px var(--text); }
 }
 .board-app .welcome label { margin-top:8px; font-size:14px; font-weight:600; }
+.board-app .login-help { flex: 1 0 100%; min-width: 0; line-height: 1.6; }
+.board-app .login-help a { color: inherit; text-decoration: underline; }
 .board-app .auth-user { flex-wrap:wrap; min-width:0; }
 .board-app .auth-name { max-width:100px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 @media(max-width:700px) {

@@ -26,7 +26,7 @@ export default function Privacy() {
     <p><a href="https://firebase.google.com/support/privacy?hl=ja">Firebaseの情報管理</a>・<a href="https://policies.google.com/privacy?hl=ja">Googleのプライバシー</a>・<a href="https://vercel.com/legal/privacy-policy">Vercelのプライバシー</a></p>
     <h2>保存期間と削除</h2>
     <p>端末やブラウザに保存した情報は、個別に削除するかアプリやサイトのデータを消去するまで残ることがあります。端末のデータを消去すると、未同期の内容は復元できない場合があります。</p>
-    <p>同期した目標や写真はログアウトしてもクラウドに残ります。不要な目標は保存先の画面から削除してください。アカウントや利用記録の削除、情報の訂正、同意の撤回についてはお問い合わせください。</p>
+    <p>同期した目標や写真はログアウトしてもクラウドに残ります。不要な目標は保存先の画面から削除してください。<Link href="/support#deletion">アカウント削除の対象と手順</Link>をご確認ください。情報の訂正、同意の撤回についてはお問い合わせください。</p>
     {process.env.QUESTBOARD_ACCOUNT_DELETION === 'enabled' && <p>アカウント削除時は、他の端末から削除済みのデータが書き戻されるのを防ぐため、ユーザーIDと削除開始日時を記録します。削除が完了した記録は24時間後から自動削除の対象になります。個人を識別できない集計値や共有先のコピーは残ります。</p>}
     <footer><Link href="/support#contact">お問い合わせ・サポート</Link></footer>
   </main>

@@ -19,8 +19,12 @@ export default function AuthButton() {
       setError('')
       setSyncing(true)
       await signInWithPopup(auth, googleProvider)
-    } catch {
-      if (!auth.currentUser) setError('ログインできませんでした')
+    } catch (failure) {
+      if (auth.currentUser) return
+      const code = failure instanceof Object && 'code' in failure ? failure.code : undefined
+      if (code === 'auth/popup-blocked') setError('ポップアップを許可してから再度お試しください。')
+      else if (code === 'auth/network-request-failed') setError('通信状態を確認してから再度お試しください。')
+      else setError('ログインできませんでした。')
     } finally {
       setSyncing(false)
     }
@@ -52,7 +56,7 @@ export default function AuthButton() {
   }
 
   return (
-    <>{error && <small role="alert">{error}</small>}<button className="btn btn--sync" onClick={handleLogin} disabled={syncing}>
+    <>{error && <small className="login-help" role="alert">{error} <a href="/support#login" target="_blank" rel="noopener noreferrer">ログインのヘルプ（別タブ）</a></small>}<button className="btn btn--sync" onClick={handleLogin} disabled={syncing}>
       {syncing ? '同期中…' : 'Googleでログイン'}
     </button></>
   )
