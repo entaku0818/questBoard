@@ -182,3 +182,19 @@ test('アクション下書きは目標ごとに復元し、変換中や保存�
   expect(localStorage.getItem('questboard-life-draft:null:action:0')).toBeNull()
   expect(JSON.parse(localStorage.getItem(key)!)[0].actions).toMatchObject([{text:'宿を探す'}])
 })
+
+test('人生リストの登録後に別タブの新規下書きを消さない', () => {
+  localStorage.clear()
+  localStorage.setItem('questboard-onboarding-done','true')
+  localStorage.setItem('questboard-tutorial-done','true')
+  render(<BucketList/>)
+  fireEvent.click(screen.getByText('＋ 追加'))
+  fireEvent.change(screen.getByLabelText('目標 1'),{target:{value:'旅行'}})
+  const key = 'questboard-life-draft:null:new'
+  expect(localStorage.getItem(key)).toContain('旅行')
+  const newer = JSON.stringify({title:'読書'})
+  localStorage.setItem(key,newer)
+  fireEvent.click(screen.getByText('保存して続ける'))
+  expect(localStorage.getItem(key)).toBe(newer)
+  expect(screen.getByLabelText('目標 1')).toHaveValue('読書')
+})

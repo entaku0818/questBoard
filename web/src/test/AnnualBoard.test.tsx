@@ -278,3 +278,18 @@ test('下書きと保存済みの感想が競合した場合は明示的に選�
   fireEvent.click(screen.getByText('下書きを使って編集'))
   expect(screen.getByLabelText('感想')).toHaveValue('書きかけ')
 })
+
+test('年間目標の登録中に別タブが入力した目標と予定月を保持する', () => {
+  const key = 'questboard-annual-draft:"a":'+new Date().getFullYear()
+  const newer = JSON.stringify({rows:['読書'],month:8})
+  const save = vi.fn((_goals, _life, _sorting, done) => {
+    localStorage.setItem(key,newer)
+    done()
+    return true
+  })
+  render(<AnnualBoard owner="a" cloud={{goals:[],status:'同期済み',save}}/>)
+  add('旅行')
+  expect(localStorage.getItem(key)).toBe(newer)
+  expect(screen.getByLabelText('目標 1')).toHaveValue('読書')
+  expect(screen.getByLabelText('予定月')).toHaveValue('8')
+})

@@ -92,7 +92,8 @@ test('別アカウントへの端末リストの自動取り込みを防ぐ',asy
   localStorage.clear()
 })
 
-test('クラウド書き込み拒否後に再接続すると目標と予定月が下書きから戻る',async()=>{
+test.each([false,true])('クラウドへの保存失敗後も予定月と目標を再送できる 容量不足 %s',async(full)=>{
+  if (full) vi.spyOn(Storage.prototype,'setItem').mockImplementation(() => {throw new DOMException('full','QuotaExceededError')})
   localStorage.clear()
   vi.spyOn(await import('firebase/firestore'),'runTransaction').mockRejectedValueOnce(new Error('offline'))
   render(<SyncedAnnualBoard uid="retry"/>)
@@ -100,9 +101,15 @@ test('クラウド書き込み拒否後に再接続すると目標と予定月�
   fireEvent.change(field,{target:{value:'映画'}})
   fireEvent.change(screen.getByLabelText('予定月'),{target:{value:'3'}})
   fireEvent.click(screen.getByText('追加'))
-  fireEvent.click(await screen.findByText('再接続'))
+  await screen.findByText(/変更を保存できませんでした/)
   expect(await screen.findByLabelText('目標 1')).toHaveValue('映画')
   expect(screen.getByLabelText('予定月')).toHaveValue('3')
+  if (full) expect(screen.getByText(/下書きを保存できません/)).toBeVisible()
+  fireEvent.click(screen.getByText('追加'))
+  await waitFor(()=>expect(field).toHaveValue(''))
+  expect([...store].filter(([key])=>key.startsWith('users/retry/annual/')).map(([,value])=>value))
+    .toMatchObject([{title:'映画',month:3}])
+  for (const key of store.keys()) if (key.startsWith('users/retry/')) store.delete(key)
   vi.restoreAllMocks()
   localStorage.clear()
 })

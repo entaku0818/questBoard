@@ -78,7 +78,10 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
   const [input, setInput] = useState(() => readEntry(current))
   const {rows:entry, month:plannedMonth} = input
   function changeYear(y:number) {
-    if (y !== year) setInput(readEntry(y))
+    if (y !== year) {
+      setInput(readEntry(y))
+      setDraftError('')
+    }
     setYear(y)
   }
   function changeEntry(rows:string[], month = plannedMonth) {
@@ -204,7 +207,7 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
 
   const [waiting,setWaiting] = useState(false)
   const [background,setBackground] = useState(false)
-  function save(next: Goal[], sorting = false, onSaved?: () => void) {
+  function save(next: Goal[], sorting = false, onSaved?: () => void, onEntryFailure?: (reason:string) => void) {
     try {
       // A carried goal can have several annual records. Only the last undo reopens it.
       const completed = (list: Goal[]) => new Set(list.flatMap(g => g.bucketId && g.date ? [g.bucketId] : []))
@@ -228,10 +231,11 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
         const accepted = cloud.save(next,updateLife,sorting,() => {
           setWaiting(false)
           onSaved()
-        }, draft ? reason => {
+        }, draft || onEntryFailure ? reason => {
           setWaiting(false)
           setBackground(false)
-          setRecordFailure(reason)
+          if (onEntryFailure) onEntryFailure(reason)
+          else setRecordFailure(reason)
         } : undefined)
         if (!accepted) setWaiting(false)
         return accepted
@@ -443,15 +447,28 @@ export default function AnnualBoard({ cloud, login, life, owner }: {
       <form className="annual-add" inert={waiting} onSubmit={e => {
         e.preventDefault()
         if (!titles.length || tooLong || waiting) return
+        setMessage('')
         const month = plannedMonth
         const additions = titles.map(title => ({ title, month, year, id: crypto.randomUUID() }))
         const field = e.currentTarget.querySelector('input')
         save([...data.goals, ...additions], false, () => {
           if (!goals.length) setSharing(titles)
-          changeEntry([''])
+          try {
+            const latest = localStorage.getItem(prefix+year)
+            if (latest && latest !== JSON.stringify({rows:entry,month})) {
+              setInput(readEntry(year))
+              setDraftError('')
+              setMessage('追加しました。別の下書きが残っているため、入力欄に表示しました。')
+            } else {
+              changeEntry([''])
+            }
+          } catch {
+            setInput({rows:[''],month})
+            setDraftError('追加しましたが、下書きを確認できませんでした。')
+          }
           if (goals.length) field?.focus()
           if (filter !== month) setFilter(-1)
-        })
+        }, setMessage)
       }}>
         <GoalInputs rows={entry} change={changeEntry}/>
         {draftError ? <small role="alert">{draftError}</small> : titles.length > 0 && <small>このブラウザに下書き保存済み</small>}

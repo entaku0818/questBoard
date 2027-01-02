@@ -226,7 +226,9 @@ export default function BucketList({ planned, plan }: {
     const saved = () => {
       if (draftKey) {
         setPendingDraft(null)
-        writeDraft(draftKey, '', draftKey.startsWith('action:') ? actionInputs[draftPrefix+draftKey] : undefined)
+        const submitted = draftKey.startsWith('action:') ? actionInputs[draftPrefix+draftKey]
+          : draftKey === 'rapid' ? rapidInput : JSON.stringify(form)
+        if (submitted !== undefined) writeDraft(draftKey, '', submitted)
       }
       onSaved?.()
       return true
@@ -299,7 +301,18 @@ export default function BucketList({ planned, plan }: {
     }))
     saveItems([...items, ...additions], 'new', () => {
       if (!keepAdding) return closeForm()
-      setForm({ ...form, title: '', deadline: '', notes: '', status: '未着手' })
+      const blank = { ...form, title: '', deadline: '', notes: '', status: '未着手' }
+      setForm(blank)
+      try {
+        const other = localStorage.getItem(draftPrefix+'new')
+        if (other && other !== JSON.stringify(form)) {
+          const saved = JSON.parse(other)
+          if (typeof saved?.title === 'string') {
+            setForm({ ...blank, ...saved })
+            setDraftError('追加しました。入力欄に別の下書きを復元しました。')
+          }
+        }
+      } catch { setDraftError('追加しましたが、別の下書きを確認できませんでした。') }
       const focus = () => element.querySelector('input')?.focus()
       if (user) requestAnimationFrame(focus)
       else focus()
