@@ -190,6 +190,18 @@ final class QuestBoardUITests: XCTestCase {
         shot.name = "Achievement"
         shot.lifetime = .keepAlways
         add(shot)
+        let preview = app.descendants(matching: .any)["achievementPreview"].firstMatch
+        XCTAssertEqual(preview.label, "叶えたこと、" + title)
+        let privacy = app.switches["hideAchievementTitle"].firstMatch
+        privacy.tap()
+        XCTAssertEqual(preview.label, "叶えたこと、目標をひとつ達成しました")
+        XCTAssertTrue(app.buttons["shareImage"].exists)
+        let hidden = XCTAttachment(screenshot: app.screenshot())
+        hidden.name = "HiddenAchievement"
+        hidden.lifetime = .keepAlways
+        add(hidden)
+        privacy.tap()
+        XCTAssertEqual(preview.label, "叶えたこと、" + title)
         app.buttons["closeShare"].tap()
         undo.tap()
         XCTAssertFalse(app.buttons[title + "をシェア"].exists)

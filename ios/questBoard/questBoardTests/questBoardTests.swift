@@ -11,6 +11,17 @@ struct QuestBoardTests {
         #expect(image.height == 1080)
     }
 
+    @Test @MainActor func hiddenAchievementOmitsGoal() throws {
+        let first = AchievementCard(title: "内緒の予定", hideTitle: true)
+        let second = AchievementCard(title: "別の目標", hideTitle: true)
+        #expect(first.title == "目標をひとつ達成しました")
+        let pixels = try #require(first.render()?.dataProvider?.data)
+        let other = try #require(second.render()?.dataProvider?.data)
+        #expect(CFEqual(pixels, other))
+        let visible = try #require(AchievementCard(title: "内緒の予定").render()?.dataProvider?.data)
+        #expect(!CFEqual(pixels, visible))
+    }
+
     @Test @MainActor func filteredSort() {
         let a = BucketItem(title: "旅")
         let b = BucketItem(title: "料理")
