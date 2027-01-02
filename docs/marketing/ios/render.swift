@@ -63,7 +63,7 @@ for (index,page) in pages.enumerated() {
     NSGraphicsContext.current?.imageInterpolation = .high
     shot.draw(in:box)
     NSGraphicsContext.restoreGraphicsState()
-    let folder = destination.appendingPathComponent(index == 2 ? "preview-only" : "candidates")
+    let folder = destination.appendingPathComponent("candidates")
     try FileManager.default.createDirectory(at:folder,withIntermediateDirectories:true)
     let bitmap = NSBitmapImageRep(cgImage: canvas.makeImage()!)
     try bitmap.representation(using:.png,properties:[:])!.write(to:folder.appendingPathComponent(args[3]+"-"+page.0+".png"))

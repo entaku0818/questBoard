@@ -238,7 +238,11 @@ extension QuestBoardUITests {
 }
 
 final class StoreScreenshots: XCTestCase {
-    @MainActor func testJapaneseScreens() throws {
+    @MainActor func testJapaneseScreens() async throws {
+        let url = URL(string: "http://127.0.0.1:19099/")!
+        guard let _ = try? await URLSession.shared.data(from: url) else {
+            throw XCTSkip("Start the local Auth and Firestore emulators for store captures")
+        }
         continueAfterFailure = false
         let device = XCUIDevice.shared
         let appearance = device.appearance
@@ -264,6 +268,13 @@ final class StoreScreenshots: XCTestCase {
         {"id":"7","title":"瀬戸内の島を自転車で巡る","category":"旅行"},
         {"id":"8","title":"小さな読書会を開く","category":"体験"}]}
         """
+        app.launchEnvironment["QUEST_STORE_ANNUAL"] = """
+        [{"id":"a","year":\(year),"month":1,"title":"自分で焼いたパンで朝食","date":"\(year)-01-01","note":"焼きたての香りで家族が起きてきた。"},
+         {"id":"b","year":\(year),"month":1,"title":"朝の公園を一周する","date":"\(year)-01-02","note":"池の水面がきらきらしていた。"},
+         {"id":"c","year":\(year),"month":3,"title":"陶芸でマグカップを作る"},
+         {"id":"d","year":\(year),"month":7,"title":"屋久島で星空を見る"},
+         {"id":"e","year":\(year),"month":9,"title":"瀬戸内の島を自転車で巡る"}]
+        """
         func capture(_ name: String, when element: XCUIElement) {
             XCTAssertTrue(element.waitForExistence(timeout: 10))
             XCTAssertTrue(element.isHittable)
@@ -279,15 +290,41 @@ final class StoreScreenshots: XCTestCase {
         app.buttons["閉じる"].tap()
         app.buttons["自分で焼いたパンで朝食をシェア"].tap()
         capture("04-Share", when: app.buttons["closeShare"])
-        app.terminate()
-        app.launchEnvironment["QUEST_ANNUAL"] = """
-        [{"id":"a","year":\(year),"month":1,"title":"自分で焼いたパンで朝食","date":"\(year)-01-01","note":"焼きたての香りで家族が起きてきた。"},
-         {"id":"b","year":\(year),"month":1,"title":"朝の公園を一周する","date":"\(year)-01-02","note":"池の水面がきらきらしていた。"},
-         {"id":"c","year":\(year),"month":3,"title":"陶芸でマグカップを作る"},
-         {"id":"d","year":\(year),"month":7,"title":"屋久島で星空を見る"},
-         {"id":"e","year":\(year),"month":9,"title":"瀬戸内の島を自転車で巡る"}]
-        """
-        app.launch()
+        app.buttons["closeShare"].tap()
+        app.buttons["年間ボード・Web版の人生リスト"].tap()
+        let annual = app.buttons["年間ボード"]
+        XCTAssertTrue(annual.waitForExistence(timeout: 8))
+        annual.tap()
         capture("03-Year", when: app.staticTexts["40%"])
+        app.buttons["目標を追加"].tap()
+        let titles = app.descendants(matching: .any)["annualTitles"].firstMatch
+        XCTAssertTrue(titles.waitForExistence(timeout: 6))
+        titles.tap()
+        titles.typeText("Walk")
+        app.buttons["annualSubmit"].tap()
+        XCTAssertTrue(app.staticTexts["33%"].waitForExistence(timeout: 8))
+        app.buttons["予定月を変更"].firstMatch.tap()
+        app.buttons["2月"].tap()
+        let record = app.cells.containing(.staticText, identifier: "Walk 未達成").buttons["達成を記録"].firstMatch
+        let month = app.staticTexts["2月"]
+        for _ in 0..<5 {
+            if month.exists && record.isHittable { break }
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(month.exists)
+        XCTAssertTrue(record.isHittable)
+        record.tap()
+        let note = app.descendants(matching: .any)["reflectionNote"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 6))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Walk")).firstMatch.exists)
+        note.tap()
+        note.typeText("Morning walk")
+        app.buttons["保存"].tap()
+        XCTAssertTrue(note.waitForNonExistence(timeout: 8))
+        for _ in 0..<5 {
+            if app.staticTexts["50%"].isHittable { break }
+            app.collectionViews.firstMatch.swipeDown()
+        }
+        XCTAssertTrue(app.staticTexts["50%"].waitForExistence(timeout: 8))
     }
 }
