@@ -184,3 +184,43 @@ final class QuestBoardUITests: XCTestCase {
         XCTAssertTrue(check.waitForExistence(timeout: 5))
     }
 }
+
+extension QuestBoardUITests {
+    @MainActor func testLandscapeLargeTypeGuide() throws {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-QuestUITest", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
+        let device = XCUIDevice.shared
+        let original = device.orientation
+        let appearance = device.appearance
+        defer {
+            device.orientation = original.isLandscape ? original : .portrait
+            device.appearance = appearance
+        }
+        device.appearance = .dark
+        app.launch()
+        device.orientation = .landscapeLeft
+        let guide = app.buttons["guideAdd"]
+        XCTAssertTrue(guide.waitForExistence(timeout: 8))
+        try XCTSkipUnless(app.frame.width > app.frame.height, "Requires a landscape window")
+        let sample = app.buttons["useSuggestion"]
+        for _ in 0..<6 {
+            if sample.isHittable { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(sample.isHittable)
+        XCTAssertEqual(device.appearance, .dark)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "LargeTypeGuide"
+        shot.lifetime = .keepAlways
+        add(shot)
+        sample.tap()
+        let field = app.descendants(matching: .any)["goalTitle"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 6))
+        XCTAssertEqual(field.value as? String, "屋久島で星空を見る")
+        XCTAssertTrue(app.buttons["saveGoal"].isHittable)
+        app.buttons["saveGoal"].tap()
+        XCTAssertTrue(app.buttons["屋久島で星空を見るを達成"].waitForExistence(timeout: 6))
+    }
+}

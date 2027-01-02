@@ -21,6 +21,8 @@ struct LifeGuide: View {
             instructions
             example.frame(maxWidth: wide && !textSize.isAccessibilitySize ? 205 : .infinity)
         }
+        .lineLimit(nil)
+        .fixedSize(horizontal: false, vertical: true)
         .onGeometryChange(for: Bool.self) { $0.size.width >= 540 } action: { wide = $0 }
         .onAppear { sample = AchievementCard(title: suggestion).render() }
         .padding(.vertical, 8)
