@@ -97,6 +97,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       <button className="primary" disabled={busy} onClick={finish}>
         {busy ? '処理中…' : account ? '年間ボードに追加する' : 'Googleでログインして保存'}
       </button>
+      <p><a href="/privacy" target="_blank" rel="noopener noreferrer">プライバシーポリシー</a>・<a href="/support" target="_blank" rel="noopener noreferrer">サポート</a></p>
       <button disabled={busy} onClick={() => review(false)}>シェア画面に戻る</button>
     </> : <>
       <h2>{draft.year}年の目標を決めよう</h2>

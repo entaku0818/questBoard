@@ -39,6 +39,8 @@ struct LifeGuide: View {
             Text("達成した目標には共有ボタンが付きます。月末や年末に、思い出に残った目標を画像にしてみましょう。")
             Text("目標と下書きはこの端末に保存されます。Web版とは同期されません。")
                 .font(.footnote).foregroundStyle(.secondary)
+            Link("プライバシーポリシー", destination: URL(string: "https://myquestboard.entaku.app/privacy")!)
+            Link("サポート・お問い合わせ", destination: URL(string: "https://myquestboard.entaku.app/support")!)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 

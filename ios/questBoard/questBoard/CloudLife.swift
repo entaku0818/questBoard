@@ -97,6 +97,8 @@ struct CloudLife: View {
                     Text("Web版と同じGoogleアカウントで、年間ボードの確認・予定月の変更や、人生リストの達成チェックができます。この端末の目標は自動で送信されません。")
                     Button("Googleでログイン") { perform { try await login() } }
                 }
+                Link("プライバシーポリシー", destination: URL(string: "https://myquestboard.entaku.app/privacy")!)
+                Link("サポート・お問い合わせ", destination: URL(string: "https://myquestboard.entaku.app/support")!)
                 if busy { ProgressView("通信中…") }
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
             }
