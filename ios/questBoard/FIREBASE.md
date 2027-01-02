@@ -58,3 +58,13 @@ iPhone向けのArchiveで「Verify iOS archive Firebase settings」が実行さ�
 2027年1月2日の照合結果はGoogle有効、Apple未登録（404）、公開ルールは所有者チェックのみ、削除APIは503。ビルド3のアーカイブと配布プロファイルにAppleログイン権限なし。QUESTBOARD_APPLE_LOGIN=YES でのシミュレーター単体テストは14件成功。実際のAppleログイン、認可取り消し、データ削除、配布署名は別途検証する。
 
 確認先は[Identity Platform のプロバイダ設定](https://cloud.google.com/identity-platform/docs/reference/rest/v2/projects.defaultSupportedIdpConfigs/get)、[Firebase Rules の公開情報](https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/get)と[ルール本体](https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/get)。
+
+### App Store 提出候補の一括検査
+
+```sh
+bash ios/questBoard/check-submission.sh path.ipa 0.1.0 4 path.xcarchive
+```
+
+バージョンとビルド番号は候補に合わせる。Appleログインを使う提出方針に合わせ、署名とプロファイルのAppleログイン権限、対応するアーカイブ、上記の本番設定、公開中のサポート・プライバシーページを確認する。配布物の検査に失敗した場合も本番設定を読み取る。アップロードや削除は実行しない。成功後も実機での認証・認可取り消し・削除、問い合わせの受信、App Store Connectの確認が必要。
+
+ビルド4のコードでは、Appleログインを有効にしたiPhoneシミュレーターの単体テスト15件が成功。認証要求ごとの識別、削除受付状態の判定、アカウント別の下書き隔離を含む。ローカルの配布用IPAはAppleログイン無効のため提出用検査の対象としては不合格。設定後に再アーカイブする。
