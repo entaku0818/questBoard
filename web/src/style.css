@@ -2503,7 +2503,7 @@ html:has(.app.board-app), body:has(.app.board-app) {
   border:1px solid var(--border); border-radius:12px;
   font:inherit; font-size:16px; padding:12px; background:white; color:var(--text);
 }
-.board-app .goal-row input { flex:1; }
+.board-app .goal-row input { flex:1; scroll-margin-top:5px; }
 .board-app .goal-row input:focus { outline:2px solid var(--accent); outline-offset:1px; }
 .board-app .goal-row input[aria-invalid=true] { border-color:#ae352b; }
 .board-app .goal-inputs button { color:var(--accent); cursor:pointer; font-weight:600; }

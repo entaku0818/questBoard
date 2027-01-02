@@ -176,3 +176,30 @@ test('入力完了でフォーカスだけを外し、次へ進むまで下書�
   expect(screen.getByText('次へ')).toBeEnabled()
   expect(finish).not.toHaveBeenCalled()
 })
+
+test('狭いキーボード表示では入力欄を上に寄せ、拡大中やフォーカス解除後は移動しない', () => {
+  vi.useFakeTimers()
+  const viewport = Object.assign(new EventTarget(),{scale:1,height:75,offsetTop:0})
+  vi.stubGlobal('visualViewport',viewport)
+  try {
+    const view = render(<GoalOnboarding onFinish={vi.fn()}/>)
+    const field = screen.getByLabelText('目標 1')
+    const scroll = vi.fn()
+    field.scrollIntoView = scroll
+    field.focus()
+    vi.advanceTimersByTime(500)
+    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({block:'start'}))
+    viewport.scale = 2
+    viewport.dispatchEvent(new Event('resize'))
+    vi.advanceTimersByTime(500)
+    viewport.scale = 1
+    viewport.dispatchEvent(new Event('resize'))
+    field.blur()
+    vi.advanceTimersByTime(500)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    view.unmount()
+  } finally {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  }
+})

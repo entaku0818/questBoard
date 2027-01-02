@@ -1,4 +1,4 @@
-import { useRef, type Ref } from 'react'
+import { useEffect, useRef, type Ref } from 'react'
 import { flushSync } from 'react-dom'
 
 export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFocus = false }: {
@@ -9,6 +9,42 @@ export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFo
   autoFocus?: boolean
 }) {
   const group = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const container = group.current
+    if (!viewport || !container) return
+    let timer: number
+    function revealInput() {
+      window.clearTimeout(timer)
+      // Wait for the keyboard animation and browser's own focus scrolling.
+      timer = window.setTimeout(() => {
+        const input = container?.querySelector<HTMLInputElement>('input:focus')
+        if (!input || !viewport || viewport.scale !== 1 || window.innerHeight - viewport.height <= 120) return
+        const field = input.getBoundingClientRect()
+        const actions = container?.querySelector('.goal-input-actions')?.getBoundingClientRect()
+        const last = !input.parentElement?.nextElementSibling?.classList.contains('goal-row')
+        const bottom = last && actions && actions.bottom - field.top + 8 <= viewport.height
+          ? actions.bottom : field.bottom
+        // In landscape the IME suggestion strip can cover the bottom of the visual viewport.
+        if (viewport.height < 120) {
+          input.scrollIntoView({block:'start',behavior:'instant'})
+          return
+        }
+        const visibleTop = viewport.offsetTop
+        if (bottom + 8 > visibleTop + viewport.height || field.top < visibleTop + 4) {
+          input.scrollIntoView({block:'center',behavior:'instant'})
+        }
+      }, 420)
+    }
+    viewport.addEventListener('resize', revealInput)
+    container.addEventListener('focusin', revealInput)
+    return () => {
+      window.clearTimeout(timer)
+      viewport.removeEventListener('resize', revealInput)
+      container.removeEventListener('focusin', revealInput)
+    }
+  }, [])
+
   function focus(next: string[], index: number) {
     // Keep keyboard focus in the same user gesture on mobile.
     flushSync(() => change(next))
