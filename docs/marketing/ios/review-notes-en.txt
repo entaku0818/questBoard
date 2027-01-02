@@ -8,4 +8,5 @@ With the review account
 1. Open 年間ボード・Web版の人生リスト from the Life List. Sign in with the review account provided in App Review Information.
 2. Open 年間ボード (Annual Board). Tap 目標を追加, enter one goal per line and tap the button showing the number of goals to add. Choose a planned month.
 3. Tap 達成を記録. Enter a note and optionally choose a photo using 写真を選ぶ. Tap 保存. The completion rate updates. Use 記録を編集 to revisit the entry.
-4. Return to the cloud lists. Select a local goal and confirm the addition to the web life list. This creates a separate copy. Later changes to the local item do not edit that copy.
+4. Tap 振り返り画像を作る to preview the annual summary. Tap 年間 to select a month. The card includes up to four completed goal titles. Turn on 目標名を隠す to hide them. Photos and notes stay out of the image.
+5. Return to the cloud lists. Select a local goal and confirm the addition to the web life list. This creates a separate copy. Later changes to the local item do not edit that copy.

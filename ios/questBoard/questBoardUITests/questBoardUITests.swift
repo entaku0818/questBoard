@@ -101,6 +101,23 @@ final class QuestBoardUITests: XCTestCase {
         shot.name = "Annual"
         shot.lifetime = .keepAlways
         add(shot)
+        app.buttons["振り返り画像を作る"].tap()
+        let preview = app.descendants(matching: .any)["reviewPreview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        XCTAssertTrue(preview.label.contains("50%"))
+        XCTAssertFalse(preview.label.contains("流れ星"))
+        let card = XCTAttachment(screenshot: app.screenshot())
+        card.name = "AnnualCard"
+        card.lifetime = .keepAlways
+        add(card)
+        app.buttons["reviewPeriod"].tap()
+        app.buttons["1月"].firstMatch.tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        XCTAssertEqual(preview.label, "\(year)年1月の振り返り、1件達成、島で星を眺める")
+        app.switches["hideReviewTitles"].firstMatch.tap()
+        XCTAssertEqual(preview.label, "\(year)年1月の振り返り、1件達成")
+        XCTAssertTrue(app.buttons["shareReview"].exists)
+        app.buttons["closeReview"].tap()
         app.buttons["翌年"].tap()
         XCTAssertTrue(app.staticTexts["この年の目標はありません"].waitForExistence(timeout: 5))
         app.buttons["前年"].tap()
@@ -338,6 +355,20 @@ final class StoreScreenshots: XCTestCase {
         XCTAssertTrue(annual.waitForExistence(timeout: 8))
         annual.tap()
         capture("03-Year", when: app.staticTexts["40%"])
+        app.buttons["振り返り画像を作る"].tap()
+        let review = app.descendants(matching: .any)["reviewPreview"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 8))
+        XCTAssertTrue(review.label.contains("40%"))
+        app.buttons["reviewPeriod"].tap()
+        app.buttons["1月"].firstMatch.tap()
+        let january = "\(year)年1月の振り返り、2件達成、朝の公園を一周する、自分で焼いたパンで朝食"
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", january), object: review)
+        await fulfillment(of: [ready], timeout: 10)
+        let monthly = XCTAttachment(screenshot: app.screenshot())
+        monthly.name = "MonthlyPreview"
+        monthly.lifetime = .keepAlways
+        add(monthly)
+        app.buttons["closeReview"].tap()
         app.buttons["目標を追加"].tap()
         let titles = app.descendants(matching: .any)["annualTitles"].firstMatch
         XCTAssertTrue(titles.waitForExistence(timeout: 6))

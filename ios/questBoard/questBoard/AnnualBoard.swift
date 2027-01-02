@@ -87,6 +87,7 @@ struct AnnualBoard: View {
     @State private var confirmCarry = false
     @State private var carryMessage = ""
     @State private var recording: AnnualGoal?
+    @State private var reviewing = false
     @State private var composing = false
     @State private var saving = false
     @State private var failed = false
@@ -116,6 +117,9 @@ struct AnnualBoard: View {
                         Text("\(Int((fraction * 100).rounded()))%").bold()
                     }
                     ProgressView(value: fraction)
+                    Button { reviewing = true } label: {
+                        Label("振り返り画像を作る", systemImage: "photo.on.rectangle")
+                    }.disabled(!status.isEmpty)
                 }
                 if !carryMessage.isEmpty { Text(carryMessage).font(.footnote) }
                 if saving { ProgressView("保存中…") }
@@ -158,6 +162,13 @@ struct AnnualBoard: View {
                 ToolbarItem(placement: .primaryAction) {
                     Button { composing = true } label: { Label("目標を追加", systemImage: "plus") }
                 }
+            }
+        }
+        .sheet(isPresented: $reviewing) {
+            if let goals, status.isEmpty {
+                BoardReview(uid: uid, year: year, goals: goals, fixtures: previewGoals)
+            } else {
+                ContentUnavailableView("年間ボードを再読み込みしてください", systemImage: "wifi.exclamationmark")
             }
         }
         .sheet(item: $recording) { AnnualReflection(uid: uid, goal: $0, preview: previewGoals != nil) }

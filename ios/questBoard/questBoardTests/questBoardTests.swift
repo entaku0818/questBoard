@@ -4,6 +4,27 @@ import Testing
 @testable import questBoard
 
 struct QuestBoardTests {
+    #if os(iOS)
+    @Test @MainActor func reviewUsesCompletionMonth() throws {
+        let goals = try JSONDecoder().decode([AnnualGoal].self, from: Data("""
+        [{"id":"a","year":2026,"month":1,"title":"旅","date":"2027-02-03","note":"秘密"},
+         {"id":"b","year":2027,"month":1,"title":"読書","date":"2027-02-01"},
+         {"id":"c","year":2027,"month":2,"title":"散歩"}]
+        """.utf8))
+        let annual = ReviewSummary(year: 2027, month: 0, goals: goals, hidden: false)
+        #expect(annual.result == "1 / 2 件達成　50%")
+        #expect(annual.titles == ["読書"])
+        let month = ReviewSummary(year: 2027, month: 2, goals: goals, hidden: false)
+        #expect(month.titles == ["旅", "読書"])
+        #expect(month.result == "2件達成")
+        #expect(!month.caption.contains("秘密"))
+        let hidden = ReviewSummary(year: 2027, month: 2, goals: goals, hidden: true)
+        #expect(hidden.titles.isEmpty)
+        let image = try #require(hidden.render())
+        #expect(image.width == 1080 && image.height == 1080)
+    }
+    #endif
+
     @Test @MainActor func achievementImage() throws {
         let card = AchievementCard(title: String(repeating: "山", count: 100))
         let image = try #require(card.render())
