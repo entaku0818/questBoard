@@ -4,30 +4,57 @@ import GoalShare from './GoalShare'
 import ReviewImage from './ReviewImage'
 import ThemePicker from './ThemePicker'
 import GoalInputs from './GoalInputs'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { signInWithPopup } from 'firebase/auth'
 import { auth, googleProvider } from '../lib/firebase'
 
 const draftKey = 'questboard-welcome-draft'
 type Draft = { year: number; titles: string[]; review: boolean; sharedStepDone?: boolean }
 
+function readDraft(value: string | null): Draft | null {
+  if (!value) return null
+  try {
+    const data = JSON.parse(value)
+    if (Number.isInteger(data?.year) && Array.isArray(data.titles) && data.titles.length &&
+        data.titles.every((title: unknown) => typeof title === 'string')) return data
+  } catch {
+    // Keep invalid storage untouched until the user explicitly replaces it.
+  }
+  return null
+}
+
 export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () => void; onDismiss?: () => void }) {
+  const [raw] = useState(() => onDismiss ? null : localStorage.getItem(draftKey))
+  const [initial] = useState(() => readDraft(raw))
+  const saved = useRef(initial ? raw : null)
+  const [conflict, setConflict] = useState<string | null | undefined>(undefined)
   const [draft, setDraft] = useState<Draft>(() => {
-    const raw = onDismiss ? null : localStorage.getItem(draftKey)
-    return raw ? JSON.parse(raw) : { year: new Date().getFullYear(), titles: [''], review: false }
+    return initial ?? { year: new Date().getFullYear(), titles: [''], review: false }
   })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const account = auth.currentUser
   const goals = draft.titles.map(title => title.trim()).filter(Boolean)
 
+  function changedElsewhere() {
+    if (onDismiss) return false
+    const current = localStorage.getItem(draftKey)
+    if (current === saved.current) return false
+    setConflict(current)
+    return true
+  }
+
   function change(next: Draft) {
     setError('')
     setDraft(next)
     if (onDismiss) return
     try {
-      if (next.titles.some(t => t.trim())) localStorage.setItem(draftKey, JSON.stringify(next))
+      if (changedElsewhere()) return
+      const value = next.titles.some(t => t.trim()) ? JSON.stringify(next) : null
+      if (value) localStorage.setItem(draftKey, value)
       else localStorage.removeItem(draftKey)
+      saved.current = value
+      setConflict(undefined)
     } catch {
       setError('下書きを保存できません。ブラウザの空き容量をご確認ください。')
     }
@@ -64,6 +91,10 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       return
     }
     try {
+      if (changedElsewhere()) {
+        setBusy(false)
+        return
+      }
       const annualKey = 'questboard-annual-pending:' + JSON.stringify(uid)
       const existing = JSON.parse(localStorage.getItem(annualKey) ?? '[]')
       const additions = goals.map(title => ({
@@ -79,6 +110,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
     }
   }
 
+  const otherDraft = readDraft(conflict ?? null)
   const step = !draft.review ? 1 : draft.sharedStepDone ? 3 : 2
   const content = <main className={draft.review ? 'annual welcome' : 'annual welcome welcome-intro'}>
     <section className="welcome-steps">
@@ -94,7 +126,7 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       <h2>{draft.year}年の目標を保存</h2>
       <ul>{goals.map((title,i) => <li key={i}>{title}</li>)}</ul>
       <p>{account ? <><b style={{overflowWrap:'anywhere'}}>{account.email || account.displayName || 'ログイン中のアカウント'}</b> の年間ボードに追加して、他の端末にも同期します。</> : 'Googleでログインして、年間ボードに目標を保存しましょう。目標・感想・写真と人生リストが他の端末にも同期されます。'}</p>
-      <button className="primary" disabled={busy} onClick={finish}>
+      <button className="primary" disabled={busy || conflict !== undefined} onClick={finish}>
         {busy ? '処理中…' : account ? '年間ボードに追加する' : 'Googleでログインして保存'}
       </button>
       <p><a href="/privacy" target="_blank" rel="noopener noreferrer">プライバシーポリシー</a>・<a href="/support" target="_blank" rel="noopener noreferrer">サポート</a></p>
@@ -104,12 +136,24 @@ export default function GoalOnboarding({ onFinish, onDismiss }: { onFinish: () =
       <p>まずはひとつ。予定の月はあとから決められます。</p>
       <form onSubmit={event => { event.preventDefault(); review() }}>
         <GoalInputs rows={draft.titles} change={titles => change({ ...draft, titles })}/>
-        {!onDismiss && goals.length > 0 && !error && <small>このブラウザに下書き保存済み</small>}
+        {!onDismiss && goals.length > 0 && conflict === undefined && !error && <small>このブラウザに下書き保存済み</small>}
         <strong>テーマカラー</strong>
         <ThemePicker />
         <button className="primary" disabled={!goals.length || goals.some(t => t.length > 150)}>次へ</button>
       </form>
     </>}
+    {conflict !== undefined && <div role="alert">
+      <p>{conflict === null ? '別のタブで下書きが削除されたか、登録が完了しました。' : otherDraft ? '別のタブで下書きが更新されました。' : '保存済みの下書きを読み込めません。'}この画面の変更は保存されていません。</p>
+      {otherDraft && <details key={conflict}>
+        <summary>別のタブの目標を確認</summary>
+        <ul>{otherDraft.titles.map((title,i) => <li key={i}>{title}</li>)}</ul>
+      </details>}
+      <button onClick={() => window.location.reload()}>この画面の変更を破棄して再読み込み</button>
+      <button onClick={() => {
+        saved.current = conflict
+        change({ ...draft, review: false })
+      }}>{conflict === null ? 'この内容を新しい下書きにする' : 'この内容で下書きを上書きする'}</button>
+    </div>}
     {error && <p role="alert">{error}</p>}
     </section>
     {!draft.review && <aside className="year-guide">

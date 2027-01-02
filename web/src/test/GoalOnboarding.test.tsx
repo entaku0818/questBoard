@@ -223,3 +223,48 @@ test.each([
   expect(last).toHaveValue(end)
   expect([last.selectionStart, last.selectionEnd]).toEqual([caret, caret])
 })
+
+test('別タブで更新した下書きは明示的に上書きするまで保持する', () => {
+  const key = 'questboard-welcome-draft'
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  const other = JSON.stringify({year:2027, titles:['読書'], review:false})
+  localStorage.setItem(key, other)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{value:'旅行'}})
+  expect(screen.getByRole('alert')).toHaveTextContent('別のタブ')
+  expect(screen.queryByText('このブラウザに下書き保存済み')).toBeNull()
+  expect(localStorage.getItem(key)).toBe(other)
+  localStorage.setItem(key, other.replace('読書','散歩'))
+  fireEvent.click(screen.getByText('この内容で下書きを上書きする'))
+  expect(localStorage.getItem(key)).toContain('散歩')
+  fireEvent.click(screen.getByText('この内容で下書きを上書きする'))
+  expect(localStorage.getItem(key)).toContain('旅行')
+  expect(screen.queryByRole('alert')).toBeNull()
+})
+
+test('認証中に別のタブで登録が完了したら同じ目標を再登録しない', async () => {
+  const finish = vi.fn()
+  render(<GoalOnboarding onFinish={finish}/>)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{value:'旅行'}})
+  fireEvent.click(screen.getByText('次へ'))
+  fireEvent.click(screen.getByText('次へ進む'))
+  const key = 'questboard-annual-pending:"alice"'
+  vi.mocked(signInWithPopup).mockImplementationOnce(async () => {
+    Object.assign(auth,{currentUser:{uid:'alice'}})
+    localStorage.setItem(key, JSON.stringify([{title:'旅行'}]))
+    localStorage.removeItem('questboard-welcome-draft')
+    return {user:auth.currentUser} as never
+  })
+  fireEvent.click(screen.getByRole('button',{name:/Google/}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('登録が完了')
+  expect(screen.getByText('年間ボードに追加する')).toBeDisabled()
+  expect(finish).not.toHaveBeenCalled()
+  expect(JSON.parse(localStorage.getItem(key)!)).toHaveLength(1)
+})
+
+test('破損した下書きでも入力を開始でき、確認なしに置き換えない', () => {
+  localStorage.setItem('questboard-welcome-draft','{')
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  fireEvent.change(screen.getByLabelText('目標 1'), {target:{value:'読書'}})
+  expect(screen.getByRole('alert')).toHaveTextContent('読み込めません')
+  expect(localStorage.getItem('questboard-welcome-draft')).toBe('{')
+})
