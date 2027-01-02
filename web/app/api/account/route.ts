@@ -1,3 +1,4 @@
+import { metric } from '@vercel/functions'
 import { getAuth } from 'firebase-admin/auth'
 import { FieldValue } from 'firebase-admin/firestore'
 import { getAdminApp, getAdminDb } from '@/lib/firebase-admin'
@@ -25,14 +26,25 @@ export async function DELETE(request: Request) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || request.headers.get('x-confirm-delete') !== uid) return reply(403)
   // Only enable after deploying the rules that fence off stale client sessions.
   if (process.env.QUESTBOARD_ACCOUNT_DELETION !== 'enabled') return reply(501)
+  const start = performance.now()
+  let outcome = 'error'
   try {
     const db = getAdminDb()
     const lock = db.collection('deletedAccounts').doc(uid)
     const user = db.collection('users').doc(uid)
-    const batch = db.batch()
-    batch.set(lock, { startedAt: FieldValue.serverTimestamp() })
-    batch.delete(user)
-    await batch.commit()
+    // A second request may have verified its token before the first finished.
+    // Preserve the original start time on retries and never reopen a completed fence.
+    const completed = await db.runTransaction(async tx => {
+      const fence = await tx.get(lock)
+      if (fence.get('expiresAt')) return true
+      if (!fence.exists) tx.create(lock, { startedAt: FieldValue.serverTimestamp() })
+      tx.delete(user)
+      return false
+    })
+    if (completed) {
+      outcome = 'already_deleted'
+      return reply(204)
+    }
     // A missing parent document does not remove its subcollections.
     await db.recursiveDelete(user.collection('annual'))
     const days = await db.collection('appStats').doc('daily').listCollections()
@@ -42,12 +54,28 @@ export async function DELETE(request: Request) {
       await visits.commit()
     }
     // Keep authentication available until cleanup succeeds so the owner can retry.
-    await auth.deleteUser(uid)
+    try {
+      await auth.deleteUser(uid)
+    } catch (error) {
+      // Another verified request can finish Auth cleanup while this one drains Firestore.
+      if ((error as { code?: string })?.code !== 'auth/user-not-found') throw error
+    }
     // Only completed deletions may expire. Old ID tokens expire within this window.
-    await lock.update({ expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) })
-      .catch(() => console.error('Account deletion fence needs expiry maintenance'))
+    outcome = 'deleted'
+    await db.runTransaction(async tx => {
+      const fence = await tx.get(lock)
+      if (!fence.get('expiresAt')) {
+        tx.update(lock, { expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000) })
+      }
+    }).catch(() => {
+      outcome = 'expiry_pending'
+      console.error('Account deletion fence needs expiry maintenance')
+    })
     return reply(204)
   } catch {
     return reply(503)
+  } finally {
+    metric('questboard.account_deletion', 1, { outcome })
+    metric('questboard.account_deletion.duration_ms', performance.now() - start, { outcome })
   }
 }

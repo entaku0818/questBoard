@@ -92,8 +92,49 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     expect((await fence.get()).get('expiresAt')).toBeUndefined()
     expect((await read()).status).toBe(404)
     await expect(setDoc(annual,{photo:'stale'})).rejects.toMatchObject({code:'permission-denied'})
-    expect((await remove(owner,fresh)).status).toBe(204)
-    expect((await fence.get()).get('expiresAt').toMillis()).toBeGreaterThan(Date.now())
+    // Hold one verified request until a second device has completely finished.
+    const auth = adminAuth(admin)
+    const verify = auth.verifyIdToken.bind(auth)
+    let resume!: () => void
+    const pause = new Promise<void>(resolve => { resume = resolve })
+    let signal!: () => void
+    const verified = new Promise<void>(resolve => { signal = resolve })
+    const delayed = vi.spyOn(auth,'verifyIdToken').mockImplementationOnce(async (...args) => {
+      const claims = await verify(...args)
+      signal()
+      await pause
+      return claims
+    })
+    const late = remove(owner,fresh)
+    await verified
+    const started = (await fence.get()).get('startedAt')
+    // Also pause a cleanup after its data has drained but before Auth deletion.
+    let unblock!: () => void
+    const blocked = new Promise<void>(resolve => { unblock = resolve })
+    let drained!: () => void
+    const ready = new Promise<void>(resolve => { drained = resolve })
+    const deleteUser = auth.deleteUser.bind(auth)
+    const overlapping = vi.spyOn(auth,'deleteUser').mockImplementationOnce(async id => {
+      drained()
+      await blocked
+      return deleteUser(id)
+    })
+    const concurrent = remove(owner,fresh)
+    await ready
+    const firstResult = await remove(owner,fresh)
+    const completed = await fence.get()
+    unblock()
+    resume()
+    const [lateResult, concurrentResult] = await Promise.all([late, concurrent])
+    delayed.mockRestore()
+    overlapping.mockRestore()
+    expect(concurrentResult.status).toBe(204)
+    expect(completed.get('startedAt')).toEqual(started)
+    expect(firstResult.status).toBe(204)
+    const expiry = completed.get('expiresAt').toMillis()
+    expect(expiry).toBeGreaterThan(Date.now())
+    expect((await fence.get()).get('expiresAt')?.toMillis()).toBe(expiry)
+    expect(lateResult.status).toBe(204)
     expect((await annualCollection.limit(1).get()).empty).toBe(true)
     expect((await db.doc(annual.path).get()).exists).toBe(false)
     expect((await read()).status).toBe(404)
