@@ -5,6 +5,27 @@ import Testing
 
 struct QuestBoardTests {
     #if os(iOS)
+    @Test @MainActor func reviewPrivacyAndLimit() throws {
+        func records(_ name: String) -> [AnnualGoal] {
+            (1...6).map { day in
+                AnnualGoal(id: String(day), year: 2027, month: 4, title: name + String(day),
+                           date: "2027-03-0" + String(day), note: name, photo: name, position: nil, bucketId: nil)
+            }
+        }
+        for month in [0, 3] {
+            let visible = ReviewSummary(year: 2027, month: month, goals: records("目標"), hidden: false)
+            #expect(visible.count == 6)
+            #expect(visible.titles == ["目標6", "目標5", "目標4", "目標3"])
+            let hidden = ReviewSummary(year: 2027, month: month, goals: records("目標"), hidden: true)
+            let other = ReviewSummary(year: 2027, month: month, goals: records("別名"), hidden: true)
+            let pixels = try #require(hidden.render()?.dataProvider?.data)
+            let alternate = try #require(other.render()?.dataProvider?.data)
+            let original = try #require(visible.render()?.dataProvider?.data)
+            #expect(CFEqual(pixels, alternate))
+            #expect(!CFEqual(pixels, original))
+        }
+    }
+
     @Test @MainActor func reviewUsesCompletionMonth() throws {
         let goals = try JSONDecoder().decode([AnnualGoal].self, from: Data("""
         [{"id":"a","year":2026,"month":1,"title":"旅","date":"2027-02-03","note":"秘密"},

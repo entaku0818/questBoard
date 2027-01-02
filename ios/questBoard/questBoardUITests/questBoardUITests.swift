@@ -1,6 +1,22 @@
 import XCTest
 
 final class QuestBoardUITests: XCTestCase {
+    @MainActor private func dismissShareSheet(_ app: XCUIApplication, heading: String) {
+        let sheet = app.otherElements["ActivityListView"].firstMatch
+        XCTAssertTrue(sheet.waitForExistence(timeout: 8))
+        XCTAssertTrue(sheet.navigationBars[heading].waitForExistence(timeout: 5))
+        // Nested iPad sheets have multiple dismissal regions extending beyond the screen.
+        let outside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.15))
+        XCTAssertTrue(app.frame.contains(outside.screenPoint))
+        if sheet.frame.contains(outside.screenPoint) {
+            // On compact screens the activity sheet can cover the entire backdrop.
+            sheet.navigationBars[heading].swipeDown()
+        } else {
+            outside.tap()
+        }
+        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+    }
+
     @MainActor func testAnnualDraft() {
         continueAfterFailure = false
         let app = XCUIApplication()
@@ -116,7 +132,19 @@ final class QuestBoardUITests: XCTestCase {
         XCTAssertEqual(preview.label, "\(year)年1月の振り返り、1件達成、島で星を眺める")
         app.switches["hideReviewTitles"].firstMatch.tap()
         XCTAssertEqual(preview.label, "\(year)年1月の振り返り、1件達成")
-        XCTAssertTrue(app.buttons["shareReview"].exists)
+        let share = app.buttons["shareReview"]
+        XCTAssertTrue(share.isHittable)
+        share.tap()
+        dismissShareSheet(app, heading: "\(year)年1月の振り返り")
+        XCTAssertEqual(preview.label, "\(year)年1月の振り返り、1件達成")
+        app.buttons["reviewPeriod"].tap()
+        app.buttons["年間"].firstMatch.tap()
+        XCTAssertTrue(preview.waitForExistence(timeout: 6))
+        XCTAssertEqual(preview.label, "\(year)年の振り返り、1 / 2 件達成　50%")
+        share.tap()
+        dismissShareSheet(app, heading: "\(year)年の振り返り")
+        app.switches["hideReviewTitles"].firstMatch.tap()
+        XCTAssertTrue(preview.label.contains("島で星を眺める"))
         app.buttons["closeReview"].tap()
         app.buttons["翌年"].tap()
         XCTAssertTrue(app.staticTexts["この年の目標はありません"].waitForExistence(timeout: 5))
@@ -230,19 +258,7 @@ final class QuestBoardUITests: XCTestCase {
         hidden.lifetime = .keepAlways
         add(hidden)
         app.buttons["shareImage"].tap()
-        let sheet = app.otherElements["ActivityListView"].firstMatch
-        XCTAssertTrue(sheet.waitForExistence(timeout: 8))
-        XCTAssertTrue(sheet.navigationBars["叶えたこと"].waitForExistence(timeout: 5))
-        // Nested iPad sheets have multiple dismissal regions extending beyond the screen.
-        let outside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.15))
-        XCTAssertTrue(app.frame.contains(outside.screenPoint))
-        if sheet.frame.contains(outside.screenPoint) {
-            // On compact screens the activity sheet can cover the entire backdrop.
-            sheet.navigationBars["叶えたこと"].swipeDown()
-        } else {
-            outside.tap()
-        }
-        XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
+        dismissShareSheet(app, heading: "叶えたこと")
         XCTAssertEqual(preview.label, "叶えたこと、目標をひとつ達成しました")
         privacy.tap()
         XCTAssertEqual(preview.label, "叶えたこと、" + title)
