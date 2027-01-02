@@ -2,14 +2,37 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 import argparse
+import re
 import subprocess
+import sys
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('screens', type=Path)
 parser.add_argument('output', type=Path)
+parser.add_argument('--ipa', type=Path, help='Check the draft against the exported QuestBoard build')
 args = parser.parse_args()
 base = Path(__file__).resolve().parent
 copy = (base.parent / 'aso_description_appstore_ja.md').read_text(encoding='utf-8')
+
+if args.ipa:
+    report = subprocess.check_output([
+        sys.executable, str(base.parents[2] / 'ios/questBoard/privacy-report.py'), str(args.ipa)
+    ], text=True).splitlines()
+    bundle, version, build = report[0].split()
+    if bundle != 'com.entaku.questBoard':
+        parser.error('Unexpected bundle identifier')
+    label = f'{version}（{build}）'
+    privacy = (base / 'app-privacy-010.md').read_text(encoding='utf-8')
+    for name, source in [('description', copy), ('privacy', privacy), ('README', (base / 'README.md').read_text(encoding='utf-8'))]:
+        if not re.search(r'(?<![0-9.])' + re.escape(label), source):
+            parser.error(f'{name} does not identify build {label}')
+    if report[2:4] != ['Tracking declared: []', 'Tracking domains: []']:
+        parser.error('Review SDK tracking declarations before packaging')
+    table = privacy.split('## 配布IPAに含まれるSDKの申告', 1)[1].split('## 提出前の確認', 1)[0]
+    if (re.findall(r'([0-9]+)件のマニフェスト', table) != [report[1].split()[-1]] or
+            [line for line in table.splitlines() if line.startswith('|')] != report[4:]):
+        parser.error('SDK privacy declarations differ from the review draft')
+    print('Verified draft against', report[0])
 
 def section(title):
     return copy.split('## ' + title + '\n', 1)[1].split('\n## ', 1)[0].strip().strip('`').strip()

@@ -1,4 +1,4 @@
-# QuestBoard 0.1.0（4） App Privacy 申告案
+# QuestBoard 0.1.0（5） App Privacy 申告案
 
 2027年1月2日。App Store Connect の入力状況は未確認。日本語の[プライバシーポリシー](https://myquestboard.entaku.app/privacy)と[サポート](https://myquestboard.entaku.app/support)を提出候補とする。
 
@@ -12,6 +12,8 @@
 | Photos or Videos | App Functionality | はい | 選んだ写真を AnnualReflection.swift で縮小して保存。動画の登録はない |
 | User ID | App Functionality | はい | Firebase Authentication の UID を users/{uid} とその annual サブコレクションに利用。SDKの分析目的も下表で確認 |
 | Name、Email Address | App Functionality | はい | Google サインインのアカウント情報。CloudLife.swift の googleCredential と Firebase Auth。プロバイダから提供される範囲を確認 |
+
+年間・月別の振り返り画像は端末内で生成する。月別集計は本人の年間目標を達成日で検索する。共有先へ渡す画像に写真と感想は含めず、目標名は最大4件で非表示にできる。
 
 端末用リストと未送信の下書きは端末に保存。Web版への追加やクラウドへの保存を選んだ場合は上表の対象。Web版だけの Google Analytics とページ訪問集計は iOS の計測と区別する。
 

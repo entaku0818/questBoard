@@ -13,13 +13,13 @@ DEVICE=pad SIMULATOR_ID="$IPAD_ID" bash ios/questBoard/capture-store.sh
 - 人生リスト、次のアクション、年間ボード、達成画像を撮影する。年間ボードはWeb版との連携画面から開く。撮影後に追加、予定月変更、感想の保存を操作し、達成率の反映を確認する。
 - 提出前に最終ビルドの画面と照合し、画像の切れ、ステータスバー、日付、アカウント情報の映り込みを確認する。このスクリプトは外部にアップロードしない。
 
-## 0.1.0（4）掲載原稿の組み立て
+## 0.1.0（5）掲載原稿の組み立て
 
 ```sh
-python3 docs/marketing/ios/package-store.py /path/to/store-010-live /tmp/QuestBoard-ja-draft.zip
+python3 docs/marketing/ios/package-store.py /path/to/store-010-live /tmp/QuestBoard-ja-draft.zip --ipa /path/to/questBoard.ipa
 ```
 
-macOSのsipsで撮影済みの8枚を検査し、原稿と審査資料を新しいZIPにまとめる。アプリ名は登録時のQuestBoardを維持。改名案は含めない。掲載画像は人生リスト、次のアクション、年間ボード、達成画像の順。ZIPは作業用で、App Store Connectには各欄と画像を個別に登録する。
+`--ipa` 指定時はIPAのバージョン・ビルド番号を原稿と照合し、SDKの申告一覧を検査する。番号や申告内容が違う場合は資料を見直す。macOSのsipsで撮影済みの8枚を検査し、原稿と審査資料を新しいZIPにまとめる。アプリ名は登録時のQuestBoardを維持。改名案は含めない。掲載画像は人生リスト、次のアクション、年間ボード、達成画像の順。ZIPは作業用で、App Store Connectには各欄と画像を個別に登録する。
 
 ### 提出前に残る作業
 

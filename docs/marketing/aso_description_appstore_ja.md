@@ -1,6 +1,6 @@
 # QuestBoard 日本語ストア原稿案
 
-0.1.0（4）のiOS版を基準に作成。App Store Connectの登録名はQuestBoard。以下の名称変更は未反映。
+0.1.0（5）のiOS版を基準に作成。App Store Connectの登録名はQuestBoard。以下の名称変更は未反映。
 
 ## アプリ名案
 
