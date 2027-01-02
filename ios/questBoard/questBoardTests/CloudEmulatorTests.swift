@@ -123,6 +123,23 @@ final class CloudEmulatorTests: XCTestCase {
         let updatedOld = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
         XCTAssertEqual(updatedOld.photo, "updated")
         try await ReflectionDraft.undo(updatedOld, db: db, uid: uid)
+        // An explicit life-list completion must survive undoing the annual record.
+        let fresh = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
+        var manual = ReflectionDraft(fresh)
+        manual.value.date = "2025-08-30"
+        try await manual.submit(fresh, db: db, uid: uid)
+        func toggleWalk(expected: String) async throws {
+            let snapshot = try await ref.getDocument(source: .server)
+            let list = try snapshot.data(as: UserData.self).bucketList
+            let walk = try XCTUnwrap(list.first { $0.id == "ios" })
+            XCTAssertEqual(walk.status, expected)
+            try await CloudLife.commit(db: db, uid: uid, toggle: walk, add: [])
+        }
+        try await toggleWalk(expected: "完了")
+        try await toggleWalk(expected: "未着手")
+        let completed = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
+        try await ReflectionDraft.undo(completed, db: db, uid: uid)
+        try await toggleWalk(expected: "完了")
         let carried = try await ref.collection("annual").document("2027-carry").getDocument(source: .server)
         let trip = try AnnualGoal.decode(carried.data() ?? [:], key: carried.documentID)
         var reflection = ReflectionDraft(trip)

@@ -322,6 +322,8 @@ struct CloudLife: View {
         let items = try Firestore.Decoder().decode(UserData.self, from: ["bucketList": rows]).bucketList
         if let toggle {
             guard let index = items.firstIndex(of: toggle) else { throw Failure.invalid }
+            // A manual choice supersedes annual completion, including stale flags from older clients.
+            result[index].removeValue(forKey: "beforeAnnual")
             if toggle.isDone {
                 result[index]["status"] = toggle.beforeCheck ?? toggle.beforeAnnual ?? "未着手"
                 result[index].removeValue(forKey: "beforeCheck")
