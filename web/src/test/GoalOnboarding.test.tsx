@@ -206,3 +206,20 @@ test('狭いキーボード表示では入力欄を上に寄せ、拡大中や�
     vi.useRealTimers()
   }
 })
+
+test.each([
+  ['京都\r\n\n大阪', '春に京都', '大阪へ行く', 2],
+  ['奈良\n', '春に奈良へ行く', '春に奈良へ行く', 4],
+] as const)('目標の一部を貼り替えた直後は挿入した文字の末尾から入力できる %s', (text, start, end, caret) => {
+  render(<GoalOnboarding onFinish={vi.fn()}/>)
+  const first = screen.getByLabelText<HTMLInputElement>('目標 1')
+  fireEvent.change(first, {target:{value:'春に東京へ行く'}})
+  first.focus()
+  first.setSelectionRange(2, 4)
+  fireEvent.paste(first, {clipboardData:{getData:() => text}})
+  expect(first).toHaveValue(start)
+  const last = screen.getByLabelText<HTMLInputElement>(start === end ? '目標 1' : '目標 2')
+  expect(last).toHaveFocus()
+  expect(last).toHaveValue(end)
+  expect([last.selectionStart, last.selectionEnd]).toEqual([caret, caret])
+})

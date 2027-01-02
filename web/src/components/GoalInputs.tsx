@@ -45,10 +45,12 @@ export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFo
     }
   }, [])
 
-  function focus(next: string[], index: number) {
+  function focus(next: string[], index: number, caret?: number) {
     // Keep keyboard focus in the same user gesture on mobile.
     flushSync(() => change(next))
-    group.current?.querySelectorAll('input')[index]?.focus()
+    const target = group.current?.querySelectorAll('input')[index]
+    target?.focus()
+    if (caret !== undefined) target?.setSelectionRange(caret, caret)
   }
 
   return <div className="goal-inputs" ref={group}>
@@ -74,10 +76,11 @@ export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFo
           if (!lines.length) return
           const input = e.currentTarget
           lines[0] = title.slice(0,input.selectionStart ?? 0) + lines[0]
+          const caret = lines[lines.length-1].length
           lines[lines.length-1] += title.slice(input.selectionEnd ?? title.length)
           const next = [...rows]
           next.splice(i,1,...lines)
-          focus(next,i+lines.length-1)
+          focus(next,i+lines.length-1,caret)
         }}/>
       {rows.length > 1 && <button type="button" aria-label={'目標 ' + (i+1) + ' を削除'}
         onClick={() => focus(rows.filter((_,j) => j !== i), Math.min(i, rows.length-2))}>×</button>}
