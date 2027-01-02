@@ -122,7 +122,18 @@ final class CloudEmulatorTests: XCTestCase {
         } catch { }
         let updatedOld = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
         XCTAssertEqual(updatedOld.photo, "updated")
-        try await ReflectionDraft.undo(updatedOld, db: db, uid: uid)
+        var noteDraft = ReflectionDraft(older)
+        noteDraft.value.note = "朝の散歩"
+        let merged = try XCTUnwrap(noteDraft.mergingChanges(from: updatedOld))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        try merged.persist(file)
+        let restored = try JSONDecoder().decode(ReflectionDraft.self, from: Data(contentsOf: file))
+        try await restored.submit(updatedOld, db: db, uid: uid)
+        let saved = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
+        XCTAssertEqual(saved.photo, "updated")
+        XCTAssertEqual(saved.note, "朝の散歩")
+        try await ReflectionDraft.undo(saved, db: db, uid: uid)
         // An explicit life-list completion must survive undoing the annual record.
         let fresh = try AnnualGoal.decode(try await old.getDocument(source: .server).data() ?? [:], key: old.documentID)
         var manual = ReflectionDraft(fresh)

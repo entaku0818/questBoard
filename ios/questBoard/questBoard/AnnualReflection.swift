@@ -43,6 +43,21 @@ nonisolated struct ReflectionDraft: Codable, Equatable {
 
     func matches(_ goal: AnnualGoal) -> Bool { destination == Destination(goal) }
 
+    func mergingChanges(from goal: AnnualGoal) -> ReflectionDraft? {
+        // Never restore a deleted achievement or move a draft to a different goal.
+        guard matches(goal), goal.done, !(original.date ?? "").isEmpty else { return nil }
+        var merged = ReflectionDraft(goal)
+        for field in [\Record.date, \Record.note, \Record.photo] {
+            let previous = original[keyPath: field]
+            let local = value[keyPath: field]
+            let remote = merged.original[keyPath: field]
+            if local == previous { continue }
+            guard remote == previous || remote == local else { return nil }
+            merged.value[keyPath: field] = local
+        }
+        return merged
+    }
+
     mutating func confirmDestination(_ goal: AnnualGoal) {
         destination = Destination(goal)
     }
@@ -170,6 +185,10 @@ struct AnnualReflection: View {
         _draft = State(initialValue: ReflectionDraft(goal))
     }
 
+    private var needsResolution: Bool {
+        draft.original != ReflectionDraft.Record(goal) && draft.value != ReflectionDraft.Record(goal)
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -203,8 +222,16 @@ struct AnnualReflection: View {
                             }
                     }
                 }
-                if draft.original != ReflectionDraft.Record(goal) && draft.value != ReflectionDraft.Record(goal) {
-                    Text("別の端末で記録が変更されました。下書きを破棄すると最新の内容を確認できます。")
+                if ready && draft.matches(goal) && needsResolution {
+                    Section("別の端末で記録が変更されました") {
+                        if let merged = draft.mergingChanges(from: goal) {
+                            Text("変更した項目が異なります。両方の変更を下書きに反映し、内容を確認してから保存してください。")
+                            Button("両方の変更を下書きに反映") { draft = merged }
+                                .disabled(busy)
+                        } else {
+                            Text("この下書きはそのまま保存できません。必要な内容を控えてから下書きを破棄すると、最新の記録を確認できます。")
+                        }
+                    }
                 }
                 if goal.done && !preview {
                     Button("達成を取り消す", role: .destructive) { confirmUndo = true }
@@ -224,7 +251,7 @@ struct AnnualReflection: View {
                     Button("閉じる") { if unsaved { discard = true } else { dismiss() } }.disabled(busy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save() }.disabled(preview || !ready || busy || !draft.matches(goal))
+                    Button("保存") { save() }.disabled(preview || !ready || busy || !draft.matches(goal) || needsResolution)
                 }
             }
             .confirmationDialog("下書きを破棄して閉じますか？", isPresented: $discard) {
@@ -241,7 +268,10 @@ struct AnnualReflection: View {
                 guard !ready else { return }
                 do {
                     if FileManager.default.fileExists(atPath: file.path) {
-                        draft = try JSONDecoder().decode(ReflectionDraft.self, from: Data(contentsOf: file))
+                        let loaded = try JSONDecoder().decode(ReflectionDraft.self, from: Data(contentsOf: file))
+                        // A previous save may have succeeded before local cleanup failed.
+                        draft = loaded.matches(goal) && goal.done && loaded.value == ReflectionDraft.Record(goal)
+                            ? ReflectionDraft(goal) : loaded
                     }
                     ready = true
                 } catch { warning = "下書きを読み込めませんでした。" }

@@ -154,6 +154,27 @@ extension QuestBoardTests {
 
 #if os(iOS)
 extension QuestBoardTests {
+    @Test func reflectionMergesOnlyIndependentChanges() throws {
+        func trip(_ photo: String?, note: String = "海", date: String? = "2027-07-12", title: String = "旅") -> AnnualGoal {
+            AnnualGoal(id: "trip", year: 2027, month: 7, title: title, date: date,
+                       note: note, photo: photo, position: nil, bucketId: nil)
+        }
+        var local = ReflectionDraft(trip("old"))
+        local.value.note = "朝の海"
+        let latest = trip("new", date: "2027-07-13")
+        let merged = try #require(local.mergingChanges(from: latest))
+        #expect(merged.original == ReflectionDraft.Record(latest))
+        #expect(merged.value.photo == "new")
+        #expect(merged.value.note == "朝の海")
+        #expect(merged.value.date == "2027-07-13")
+        #expect(local.mergingChanges(from: trip("new", note: "夕方")) == nil)
+        #expect(local.mergingChanges(from: trip(nil, date: nil)) == nil)
+        #expect(local.mergingChanges(from: trip("new", title: "別の旅")) == nil)
+        local.value.photo = nil
+        #expect(local.mergingChanges(from: latest) == nil)
+        #expect(local.mergingChanges(from: trip("old"))?.value.photo == nil)
+    }
+
     @Test func reflectionDestinationSurvivesRelaunch() throws {
         func goal(_ title: String, _ bucket: String?, month: Int = 3) -> AnnualGoal {
             AnnualGoal(id: "trip", year: 2027, month: month, title: title, date: nil,
