@@ -131,6 +131,18 @@ final class CloudEmulatorTests: XCTestCase {
         let card = try XCTUnwrap(AchievementCard(title: trip.title).render())
         let png = try XCTUnwrap(UIImage(cgImage: card).pngData())
         reflection.value.photo = try ReflectionDraft.photo(png)
+        let tripRef = ref.collection("annual").document(trip.key)
+        try await tripRef.updateData(["title": "改名後"])
+        do {
+            try await reflection.submit(trip, db: db, uid: uid)
+            XCTFail("Saved a photo after the destination changed")
+        } catch {
+            XCTAssertEqual((error as NSError).code, CocoaError.fileWriteFileExists.rawValue)
+        }
+        let renamed = try await tripRef.getDocument(source: .server)
+        XCTAssertNil(renamed.data()?["photo"])
+        XCTAssertNil(renamed.data()?["date"])
+        try await tripRef.updateData(["title": trip.title])
         try await reflection.submit(trip, db: db, uid: uid)
         try await reflection.submit(trip, db: db, uid: uid)
         reflection.value.note = "古い編集"

@@ -44,10 +44,22 @@ final class QuestBoardUITests: XCTestCase {
         note.typeText("Sunrise")
         app.buttons["閉じる"].tap()
         app.terminate()
+        app.launchEnvironment["QUEST_ANNUAL"] = """
+        [{"id":"one","year":\(year),"month":1,"title":"山で初日の出を見る"}]
+        """
         app.launch()
         XCTAssertTrue(open.waitForExistence(timeout: 8))
         open.tap()
         XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "Sunrise")
+        let confirm = app.buttons["保存先を確認"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        app.buttons["キャンセル"].tap()
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        confirm.tap()
+        app.buttons["この目標に使う"].tap()
+        XCTAssertTrue(confirm.waitForNonExistence(timeout: 5))
         XCTAssertEqual(note.value as? String, "Sunrise")
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "Reflection"

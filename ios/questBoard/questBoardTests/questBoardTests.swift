@@ -154,6 +154,28 @@ extension QuestBoardTests {
 
 #if os(iOS)
 extension QuestBoardTests {
+    @Test func reflectionDestinationSurvivesRelaunch() throws {
+        func goal(_ title: String, _ bucket: String?, month: Int = 3) -> AnnualGoal {
+            AnnualGoal(id: "trip", year: 2027, month: month, title: title, date: nil,
+                       note: nil, photo: nil, position: nil, bucketId: bucket)
+        }
+        let trip = goal("旅", nil)
+        var draft = ReflectionDraft(trip)
+        draft.value.note = "海"
+        draft.value.photo = "photo"
+        let data = try JSONEncoder().encode(draft)
+        let loaded = try JSONDecoder().decode(ReflectionDraft.self, from: data)
+        #expect(loaded.matches(goal("旅", nil, month: 7)))
+        #expect(!loaded.matches(goal("旅", "other")))
+        #expect(!loaded.matches(goal("別の旅", nil)))
+        var old = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        old.removeValue(forKey: "destination")
+        var legacy = try JSONDecoder().decode(ReflectionDraft.self, from: JSONSerialization.data(withJSONObject: old))
+        #expect(!legacy.matches(trip))
+        legacy.confirmDestination(trip)
+        #expect(legacy == draft)
+    }
+
     @Test func accountDraftIsolation() throws {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

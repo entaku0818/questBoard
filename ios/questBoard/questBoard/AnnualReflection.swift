@@ -17,13 +17,34 @@ nonisolated struct ReflectionDraft: Codable, Equatable {
         }
     }
 
+    struct Destination: Codable, Equatable {
+        let key: String
+        let title: String
+        let bucketId: String?
+
+        init(_ goal: AnnualGoal) {
+            key = goal.key
+            title = goal.title
+            bucketId = goal.bucketId
+        }
+    }
+
+    // Build 1 drafts have no destination metadata. Require confirmation before adopting one.
+    private(set) var destination: Destination?
     let original: Record
     var value: Record
 
     init(_ goal: AnnualGoal) {
+        destination = Destination(goal)
         original = Record(goal)
         value = original
         if !goal.done { value.date = Self.formatter.string(from: Date()) }
+    }
+
+    func matches(_ goal: AnnualGoal) -> Bool { destination == Destination(goal) }
+
+    mutating func confirmDestination(_ goal: AnnualGoal) {
+        destination = Destination(goal)
     }
 
     static var formatter: DateFormatter {
@@ -102,7 +123,7 @@ nonisolated struct ReflectionDraft: Codable, Equatable {
             do {
                 let snapshot = try tx.getDocument(target)
                 let latest = try AnnualGoal.decode(snapshot.data() ?? [:], key: snapshot.documentID)
-                guard latest.bucketId == goal.bucketId else { throw CocoaError(.fileWriteFileExists) }
+                guard matches(goal), matches(latest) else { throw CocoaError(.fileWriteFileExists) }
                 if Record(latest) == value { return nil }
                 guard Record(latest) == original else { throw CocoaError(.fileWriteFileExists) }
                 if !latest.done, let id = latest.bucketId,
@@ -138,6 +159,7 @@ struct AnnualReflection: View {
     @State private var unsaved = false
     @State private var discard = false
     @State private var confirmUndo = false
+    @State private var confirmTarget = false
     @State private var finished = false
     private var file: URL { ReflectionDraft.file(uid: uid, goal: goal) }
 
@@ -167,6 +189,20 @@ struct AnnualReflection: View {
                 }.disabled(!ready || busy)
                 if busy { ProgressView("処理中…") }
                 if !warning.isEmpty { Text(warning).foregroundStyle(.red) }
+                if ready && !draft.matches(goal) {
+                    Section {
+                        Text(draft.destination.map { "「\($0.title)」の下書きです。目標名または人生リストの連携先が変わりました。" }
+                             ?? "以前のバージョンで保存した下書きです。保存先の目標を確認してください。")
+                        Button("保存先を確認") { confirmTarget = true }
+                            .disabled(busy)
+                            .alert("「\(goal.title)」の記録として使用しますか？", isPresented: $confirmTarget) {
+                                Button("キャンセル", role: .cancel) {}
+                                Button("この目標に使う") { draft.confirmDestination(goal) }
+                            } message: {
+                                Text("写真と感想を確認し、保存ボタンで登録してください。")
+                            }
+                    }
+                }
                 if draft.original != ReflectionDraft.Record(goal) && draft.value != ReflectionDraft.Record(goal) {
                     Text("別の端末で記録が変更されました。下書きを破棄すると最新の内容を確認できます。")
                 }
@@ -188,7 +224,7 @@ struct AnnualReflection: View {
                     Button("閉じる") { if unsaved { discard = true } else { dismiss() } }.disabled(busy)
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") { save() }.disabled(preview || !ready || busy)
+                    Button("保存") { save() }.disabled(preview || !ready || busy || !draft.matches(goal))
                 }
             }
             .confirmationDialog("下書きを破棄して閉じますか？", isPresented: $discard) {
