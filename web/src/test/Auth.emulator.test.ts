@@ -1,4 +1,6 @@
 // @vitest-environment node
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { expect, test, vi } from 'vitest'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
@@ -145,6 +147,29 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     expect(days.length).toBeGreaterThan(0)
     for (const day of days) expect((await day.doc(owner).get()).exists).toBe(false)
     expect((await db.doc(ref.path).get()).exists).toBe(true)
+    // Exercise the same dry run and conditional deletes used for non-TTL maintenance.
+    const inspect = async (...flags:string[]) => {
+      const result = await promisify(execFile)(process.execPath,['scripts/expired-fences.mjs','demo-questboard',...flags])
+      return JSON.parse(result.stdout)
+    }
+    const locks = db.collection('deletedAccounts')
+    const expired = {startedAt:new Date(Date.now()-172800000),expiresAt:new Date(Date.now()-10000)}
+    const fixtures = db.batch()
+    for (let i=0; i<101; i++) fixtures.set(locks.doc('expired-'+i),expired)
+    fixtures.set(locks.doc('unfinished'),{startedAt:expired.startedAt})
+    fixtures.set(locks.doc('recent'),{...expired,startedAt:new Date()})
+    fixtures.set(locks.doc('still-data'),expired)
+    fixtures.set(db.doc('users/still-data/annual/year'),{title:'keep'})
+    fixtures.set(locks.doc(second.auth.currentUser!.uid),expired)
+    await fixtures.commit()
+    expect(await inspect()).toMatchObject({eligible:101,retained:3,deleted:0})
+    expect((await locks.doc('expired-1').get()).exists).toBe(true)
+    expect(await inspect('--apply')).toMatchObject({eligible:101,retained:3,deleted:101})
+    expect((await locks.doc('unfinished').get()).exists).toBe(true)
+    expect((await locks.doc('recent').get()).exists).toBe(true)
+    expect((await locks.doc('still-data').get()).exists).toBe(true)
+    expect((await locks.doc(second.auth.currentUser!.uid).get()).exists).toBe(true)
+    expect((await fence.get()).exists).toBe(true)
     await adminAuth(admin).updateUser(user.uid, { disabled: true })
     expect(await recordUsage(token, 'visit')).toBe(false)
   } finally {
