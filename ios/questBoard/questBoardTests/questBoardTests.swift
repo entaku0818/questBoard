@@ -151,3 +151,27 @@ extension QuestBoardTests {
     }
 }
 #endif
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test func accountDraftIsolation() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let goal = AnnualGoal(id: "id", year: 2027, month: 3, title: "写真", date: nil,
+                              note: nil, photo: nil, position: nil, bucketId: nil)
+        func drafts(_ uid: String) -> [URL] {
+            [AnnualDraft.file(uid: uid, year: 2026, directory: dir),
+             AnnualDraft.file(uid: uid, year: 2027, directory: dir),
+             ReflectionDraft.file(uid: uid, goal: goal, directory: dir)]
+        }
+        let owned = drafts("abc")
+        let keep = drafts("abcd") + [dir.appendingPathComponent("local.json")]
+        for url in owned + keep { try Data("draft".utf8).write(to: url) }
+        try CloudLife.removeAnnualDrafts(uid: "abc", directory: dir)
+        try CloudLife.removeAnnualDrafts(uid: "abc", directory: dir)
+        for url in owned { #expect(!FileManager.default.fileExists(atPath: url.path)) }
+        for url in keep { #expect(try Data(contentsOf: url) == Data("draft".utf8)) }
+    }
+}
+#endif

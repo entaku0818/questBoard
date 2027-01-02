@@ -40,6 +40,8 @@ struct CloudLife: View {
     @State private var busy = false
     @State private var message = ""
     @State private var confirming = false
+    @State private var deletionPrompt = false
+    @State private var deletionNotice = ""
 
     var body: some View {
         NavigationStack {
@@ -97,12 +99,34 @@ struct CloudLife: View {
                     Text("Web版と同じGoogleアカウントで、年間ボードの確認・予定月の変更や、人生リストの達成チェックができます。この端末の目標は自動で送信されません。")
                     Button("Googleでログイン") { perform { try await login() } }
                 }
+                if let user {
+                    Section {
+                        Button("アカウントを削除", role: .destructive) { deletionPrompt = true }
+                            .alert("QuestBoardアカウントを削除しますか？", isPresented: $deletionPrompt) {
+                                Button("キャンセル", role: .cancel) {}
+                                Button("本人確認して削除", role: .destructive) {
+                                    perform { await deleteAccount(user) }
+                                }
+                            } message: {
+                                Text("""
+                                \(user.email ?? "ログイン中のアカウント")
+                                Googleで本人確認後、Web版を含む全年度の目標、写真、感想、共有リンク、訪問記録と、この端末の年間ボードの下書きを削除します。元に戻せません。
+                                端末用の人生リスト、他の端末の下書き、共有済み画像、Googleアカウントは残ります。
+                                """)
+                            }
+                    }
+                }
                 Link("プライバシーポリシー", destination: URL(string: "https://myquestboard.entaku.app/privacy")!)
                 Link("サポート・お問い合わせ", destination: URL(string: "https://myquestboard.entaku.app/support")!)
                 if busy { ProgressView("通信中…") }
                 if !message.isEmpty { Text(message).foregroundStyle(.red) }
             }
             .disabled(busy)
+            .interactiveDismissDisabled(busy)
+            .alert("アカウント削除", isPresented: Binding(
+                get: { !deletionNotice.isEmpty },
+                set: { if !$0 { deletionNotice = "" } }
+            )) { Button("閉じる") {} } message: { Text(deletionNotice) }
             .navigationTitle("Web版と連携")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("閉じる") { dismiss() } }
@@ -127,16 +151,72 @@ struct CloudLife: View {
         }
     }
 
-    private func login() async throws {
+    private func googleCredential() async throws -> AuthCredential {
         guard var presenter = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
             .first(where: { $0.activationState == .foregroundActive })?.keyWindow?.rootViewController
         else { throw Failure.invalid }
         while let next = presenter.presentedViewController { presenter = next }
         let result = try await GIDSignIn.sharedInstance.signIn(withPresenting: presenter)
         guard let token = result.user.idToken?.tokenString else { throw Failure.invalid }
-        let credential = GoogleAuthProvider.credential(withIDToken: token, accessToken: result.user.accessToken.tokenString)
+        return GoogleAuthProvider.credential(withIDToken: token, accessToken: result.user.accessToken.tokenString)
+    }
+
+    private func login() async throws {
+        let credential = try await googleCredential()
         let account = try await Auth.auth().signIn(with: credential).user
         user = account
+    }
+
+    private func deleteAccount(_ account: User) async {
+        var sent = false
+        do {
+            let credential = try await googleCredential()
+            try await account.reauthenticate(with: credential)
+            let token = try await account.getIDToken(forcingRefresh: true)
+            guard Auth.auth().currentUser?.uid == account.uid else { throw Failure.invalid }
+            var request = URLRequest(url: URL(string: "https://myquestboard.entaku.app/api/account")!)
+            request.httpMethod = "DELETE"
+            request.timeoutInterval = 75
+            request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+            request.setValue(account.uid, forHTTPHeaderField: "X-Confirm-Delete")
+            sent = true
+            let (_, response) = try await URLSession.shared.data(for: request)
+            if (response as? HTTPURLResponse)?.statusCode == 501 {
+                deletionNotice = "削除機能は現在利用できません。データは削除されていません。"
+                return
+            }
+            guard let http = response as? HTTPURLResponse, http.statusCode == 204,
+                  http.url == request.url else { throw Failure.invalid }
+        } catch {
+            deletionNotice = sent
+                ? "削除の完了を確認できませんでした。一部のデータが削除された可能性があります。再試行するか、サポートにお問い合わせください。"
+                : "本人確認が完了しなかったため、削除を開始していません。ログイン中のGoogleアカウントを選んでください。"
+            return
+        }
+        stopListening()
+        feed = CloudFeed()
+        user = nil
+        GIDSignIn.sharedInstance.signOut()
+        let signedOut = (try? Auth.auth().signOut()) != nil
+        do {
+            try Self.removeAnnualDrafts(uid: account.uid, directory: .applicationSupportDirectory)
+            deletionNotice = signedOut ? "アカウントを削除しました。" : "削除しましたが、端末からログアウトできませんでした。アプリを再起動してください。"
+        } catch {
+            deletionNotice = "アカウントを削除しましたが、この端末に下書きが残っている可能性があります。"
+        }
+    }
+
+    nonisolated static func removeAnnualDrafts(uid: String, directory: URL) throws {
+        guard !uid.isEmpty, FileManager.default.fileExists(atPath: directory.path) else { return }
+        for file in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            guard file.pathExtension == "json" else { continue }
+            let parts = file.deletingPathExtension().lastPathComponent.split(separator: "-", omittingEmptySubsequences: false)
+            guard let last = parts.last,
+                  let data = Data(base64Encoded: last.replacingOccurrences(of: "_", with: "/")) else { continue }
+            let annual = parts.count == 3 && parts[0] == "annual" && Int(parts[1]) != nil && data == Data(uid.utf8)
+            let reflection = parts.count == 2 && parts[0] == "reflection" && data.starts(with: Data((uid + "\u{0}").utf8))
+            if annual || reflection { try FileManager.default.removeItem(at: file) }
+        }
     }
 
     private func stopListening() {

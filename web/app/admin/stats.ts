@@ -23,10 +23,15 @@ export async function recordUsage(token: string, event: 'visit' | 'share') {
     if (event === 'visit') {
       const daily = stats.doc('daily').collection(japanDay()).doc(uid)
       const recorded = await db.runTransaction(async tx => {
+        if ((await tx.get(db.collection('deletedAccounts').doc(uid))).exists) return false
         if ((await tx.get(daily)).exists) return false
         tx.create(daily, {uid, visitedAt: Date.now()})
         tx.set(summary, {dauTotal: FieldValue.increment(1)}, {merge:true})
         return true
+      }).catch((error: unknown) => {
+        // Concurrent visits can both see an empty day before create() commits.
+        if ((error as {code?: number})?.code === 6) return false
+        throw error
       })
       outcome = recorded ? 'recorded' : 'duplicate'
     } else {

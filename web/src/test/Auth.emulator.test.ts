@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
 import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, setDoc, terminate, updateDoc } from 'firebase/firestore'
@@ -7,6 +7,9 @@ import { initializeApp as initAdmin, deleteApp as deleteAdmin } from 'firebase-a
 import { getAuth as adminAuth } from 'firebase-admin/auth'
 import { recordUsage, getStats } from '../../app/admin/stats'
 import { GET } from '../../app/api/share/[uid]/route'
+
+import { DELETE } from '../../app/api/account/route'
+import { getFirestore as adminDb } from 'firebase-admin/firestore'
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST
 const dbHost = process.env.FIRESTORE_EMULATOR_HOST
@@ -54,9 +57,55 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     await signInWithEmailAndPassword(second.auth, email, password)
     await stop()
     expect((await read()).status).toBe(404)
+    const disposable = await createUserWithEmailAndPassword(first.auth, 'delete-' + email, password)
+    const owner = disposable.user.uid
+    const fresh = await disposable.user.getIdToken()
+    const remove = (id: string, bearer: string) => DELETE(new Request('http://localhost/api/account', {
+      method: 'DELETE', headers: { authorization: 'Bearer ' + bearer, 'x-confirm-delete': id },
+    }))
+    const db = adminDb(admin)
+    const annual = doc(first.db, 'users', owner, 'annual', '2027-a')
+    await setDoc(annual, { photo: 'test-photo' })
+    await setDoc(doc(first.db,'users',owner), {lifeShare:{token:link,items:[item]}})
+    expect((await read()).status).toBe(200)
+    expect(await recordUsage(fresh,'visit')).toBe(true)
+    await expect(setDoc(doc(first.db,'deletedAccounts',owner),{})).rejects.toMatchObject({code:'permission-denied'})
+    vi.stubEnv('QUESTBOARD_ACCOUNT_DELETION','disabled')
+    expect((await remove(owner,fresh)).status).toBe(501)
+    vi.stubEnv('QUESTBOARD_ACCOUNT_DELETION','enabled')
+    expect((await remove(owner,'invalid')).status).toBe(401)
+    expect((await remove(owner,token)).status).toBe(403)
+    expect((await db.doc(annual.path).get()).exists).toBe(true)
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 360_000)
+    try { expect((await remove(owner,fresh)).status).toBe(401) }
+    finally { clock.mockRestore() }
+    const annualCollection = db.collection('users').doc(owner).collection('annual')
+    const years = db.batch()
+    for (let i = 0; i < 501; i++) years.set(annualCollection.doc('goal-'+i), { year: 2026 })
+    await years.commit()
+    const interruption = vi.spyOn(adminAuth(admin), 'deleteUser').mockRejectedValueOnce(new Error('retry'))
+    try { expect((await remove(owner,fresh)).status).toBe(503) }
+    finally { interruption.mockRestore() }
+    const fence = db.doc('deletedAccounts/' + owner)
+    expect((await fence.get()).get('expiresAt')).toBeUndefined()
+    expect((await read()).status).toBe(404)
+    await expect(setDoc(annual,{photo:'stale'})).rejects.toMatchObject({code:'permission-denied'})
+    expect((await remove(owner,fresh)).status).toBe(204)
+    expect((await fence.get()).get('expiresAt').toMillis()).toBeGreaterThan(Date.now())
+    expect((await annualCollection.limit(1).get()).empty).toBe(true)
+    expect((await db.doc(annual.path).get()).exists).toBe(false)
+    expect((await read()).status).toBe(404)
+    await expect(adminAuth(admin).getUser(owner)).rejects.toMatchObject({code:'auth/user-not-found'})
+    await expect(setDoc(annual,{photo:'stale'})).rejects.toMatchObject({code:'permission-denied'})
+    await expect(setDoc(doc(first.db,'users',owner),{})).rejects.toMatchObject({code:'permission-denied'})
+    const days = await db.doc('appStats/daily').listCollections()
+    expect(days.length).toBeGreaterThan(0)
+    for (const day of days) expect((await day.doc(owner).get()).exists).toBe(false)
+    expect((await db.doc(ref.path).get()).exists).toBe(true)
     await adminAuth(admin).updateUser(user.uid, { disabled: true })
     expect(await recordUsage(token, 'visit')).toBe(false)
   } finally {
+    vi.unstubAllEnvs()
     await Promise.all(clients.map(async ({ app, db }) => {
       await terminate(db)
       await deleteApp(app)

@@ -1,10 +1,14 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
+    function ownsActiveAccount(userId) {
+      return request.auth != null && request.auth.uid == userId
+        && !exists(/databases/$(database)/documents/deletedAccounts/$(userId));
+    }
     match /users/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read, write: if ownsActiveAccount(userId);
       match /annual/{goalId} {
-        allow read, write: if request.auth != null && request.auth.uid == userId;
+        allow read, write: if ownsActiveAccount(userId);
       }
     }
   }
