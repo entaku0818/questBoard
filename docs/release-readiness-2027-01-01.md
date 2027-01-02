@@ -1,5 +1,13 @@
 # QuestBoard リリース判定 | 2027-01-01
 
+## 1月2日 本番反映とビルド6
+
+- Firebase Auth・FirestoreエミュレーターでWebの121件に合格。Firebase Adminのユーザー参照・削除とFirestoreの参照・一覧・作成・更新・削除権限を確認した。
+- Firestoreの削除保護ルールを本番で読み戻して一致を確認。Vercel再デプロイ後に削除APIの受付確認が204、未認証の削除要求が401。既存ユーザーは削除していない。期限切れ記録は[手動整理](account-deletion.md)の対象。
+- [サポート](https://myquestboard.entaku.app/support)の公開リンクが https://entaku.dev/#contact と一致。問い合わせの送信試験は未実施。
+- 426a7b9 のアーカイブ時に CURRENT_PROJECT_VERSION=6 と QUESTBOARD_APPLE_LOGIN=YES を指定。0.1.0（6）のIPAとdSYMをローカルに書き出し、Apple Distribution署名、Appleログイン権限、配布プロファイルとdSYMを照合した。TestFlight未配布。
+- Apple側に専用サービスID com.entaku.questBoard.firebase と専用鍵を作成。FirebaseのAppleプロバイダは検査時点で404。登録後に check-submission.sh を再実行し、専用テストアカウントで実機のログイン・再認証・連携解除・削除を確認する。
+
 ## 1月2日 App Store Connect 実画面での確認
 
 [QuestBoard 配信](https://appstoreconnect.apple.com/apps/6855270506/distribution) の日本語版 0.1.0 は提出準備中。QuestBoard Internal はテスター1名、ビルド1件で 0.1.0（1）がテスト中。ビルド5は内部グループに含まれていない。

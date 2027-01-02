@@ -25,7 +25,7 @@ Firebaseエミュレーターでの確認範囲は、認証削除の失敗、再
 
 ## 削除完了記録の整理
 
-2027年1月2日に questboard-entaku の課金無効と (default) のTTL一覧が空であることを確認。公開中のルールは所有者チェックのみで、リポジトリにある deletedAccounts の参照は未反映。本番の削除機能はまだ有効化しない。
+2027年1月2日に questboard-entaku の課金無効と (default) のTTL一覧が空であることを確認。同日、削除保護ルールを反映し、Vercelで本番の削除機能を有効化した。TTLは変更していない。期限切れ記録の整理には以下の手順を使う。
 
 [Firestore の無料枠と課金対象](https://firebase.google.com/docs/firestore/quotas)によるとTTL削除には課金設定が必要。課金を変更しない場合は、次の手順を定期運用する。自動実行は設定していない。通常のFirestore読み書き・削除枠を使う。
 
