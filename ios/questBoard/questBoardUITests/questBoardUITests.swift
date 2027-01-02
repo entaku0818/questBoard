@@ -210,8 +210,12 @@ final class QuestBoardUITests: XCTestCase {
         // Nested iPad sheets have multiple dismissal regions extending beyond the screen.
         let outside = app.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.15))
         XCTAssertTrue(app.frame.contains(outside.screenPoint))
-        XCTAssertFalse(sheet.frame.contains(outside.screenPoint))
-        outside.tap()
+        if sheet.frame.contains(outside.screenPoint) {
+            // On compact screens the activity sheet can cover the entire backdrop.
+            sheet.navigationBars["叶えたこと"].swipeDown()
+        } else {
+            outside.tap()
+        }
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         XCTAssertEqual(preview.label, "叶えたこと、目標をひとつ達成しました")
         privacy.tap()
