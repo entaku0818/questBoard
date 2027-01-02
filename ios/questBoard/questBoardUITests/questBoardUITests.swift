@@ -42,6 +42,15 @@ final class QuestBoardUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
         note.typeText("Sunrise")
+        let choosePhoto = app.buttons["写真を選ぶ"]
+        XCTAssertTrue(choosePhoto.waitForExistence(timeout: 5))
+        choosePhoto.tap()
+        let cancelPicker = app.buttons.matching(NSPredicate(format: "label IN %@", ["キャンセル", "Cancel"])).firstMatch
+        XCTAssertTrue(cancelPicker.waitForExistence(timeout: 10))
+        cancelPicker.tap()
+        XCTAssertTrue(cancelPicker.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, "Sunrise")
+        XCTAssertFalse(app.buttons["写真を外す"].exists)
         app.buttons["閉じる"].tap()
         app.terminate()
         app.launchEnvironment["QUEST_ANNUAL"] = """
