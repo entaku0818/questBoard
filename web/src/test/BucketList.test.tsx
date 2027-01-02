@@ -131,3 +131,24 @@ test('端末の容量不足で登録に失敗したら入力を残して再試�
   expect(input).toHaveValue('')
   expect(localStorage.getItem('questboard-life-draft:null:rapid')).toBeNull()
 })
+
+test('最後のアクションを未完了に戻すと人生リストを進行中に戻し、古い達成情報を残さない', () => {
+  localStorage.clear()
+  localStorage.setItem('questboard-onboarding-done','true')
+  localStorage.setItem('questboard-tutorial-done','true')
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key, JSON.stringify([{
+    id:'a', title:'散歩', category:'健康', status:'完了', beforeCheck:'未着手',
+    notes:'早朝', actions:[{id:'step', text:'公園へ行く', done:true}]
+  }]))
+  render(<BucketList/>)
+  fireEvent.click(screen.getByText('散歩'))
+  fireEvent.click(screen.getByRole('button',{name:'公園へ行く',pressed:true}))
+  const read = () => JSON.parse(localStorage.getItem(key)!)[0]
+  expect(read().status).toBe('進行中')
+  expect(read().beforeCheck).toBeUndefined()
+  expect(read().notes).toBe('早朝')
+  fireEvent.click(screen.getByRole('button',{name:'公園へ行く',pressed:false}))
+  expect(read().status).toBe('完了')
+  expect(read().beforeCheck).toBeUndefined()
+})

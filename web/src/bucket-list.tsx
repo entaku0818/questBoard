@@ -22,6 +22,7 @@ type BucketItem = {
   createdAt: string
   actions?: Action[]
   beforeAnnual?: Status
+  beforeCheck?: Status
 }
 type CompletionBanner = { questName: string; count: number }
 
@@ -199,7 +200,10 @@ export default function BucketList({ planned, plan }: {
           continue
         }
         const updated = {...changed}
-        if (updated.status !== '完了') delete updated.beforeAnnual
+        if (updated.status !== '完了' || previous.status !== updated.status) {
+          delete updated.beforeAnnual
+          delete updated.beforeCheck
+        }
         remote.set(id, updated)
       }
       for (const item of newItems) {
@@ -373,7 +377,7 @@ export default function BucketList({ planned, plan }: {
         a.id !== actionId ? a : { ...a, done: !a.done }
       )
       const allDone = actions.length > 0 && actions.every((a) => a.done)
-      return { ...i, actions, status: allDone ? '完了' : actions.some((a) => a.done) ? '進行中' : i.status }
+      return { ...i, actions, status: allDone ? '完了' as const : '進行中' as const }
     })
     saveItems(updatedItems, undefined, () => {
       const originalItem = items.find((i) => i.id === itemId)
@@ -759,11 +763,11 @@ export default function BucketList({ planned, plan }: {
                   <ul className="bucket-list__action-list">
                     {(item.actions ?? []).map((action) => (
                       <li key={action.id} className={`bucket-list__action-item ${action.done ? 'done' : ''}`}>
-                        <button className="action-check-btn" onClick={() => toggleAction(item.id, action.id)}>
+                        <button className="action-check-btn" aria-label={action.text} aria-pressed={action.done} onClick={() => toggleAction(item.id, action.id)}>
                           {action.done ? '☑' : '☐'}
                         </button>
                         <span className="action-text">{action.text}</span>
-                        <button className="action-delete-btn" onClick={() => deleteAction(item.id, action.id)}>×</button>
+                        <button className="action-delete-btn" aria-label={action.text + "を削除"} onClick={() => deleteAction(item.id, action.id)}>×</button>
                       </li>
                     ))}
                   </ul>
