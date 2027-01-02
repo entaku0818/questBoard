@@ -1,5 +1,27 @@
 # QuestBoard リリース判定 | 2027-01-01
 
+## 1月2日更新・配布状況
+
+以下の履歴にある開発署名だけの確認や配布プロファイル不足は、ビルド1の配布時に解消済み。
+
+| 対象 | 確認結果 |
+|---|---|
+| 0.1.0（1） | App Store Connect ID 6855270506。輸出コンプライアンス回答後にQuestBoard Internalでテスター1名、ビルド1件、テスト中を確認。端末でのインストール結果は未確認 |
+| 0.1.0（2） | Release ArchiveとApp Store Connect向けIPAのローカル書き出し成功。Apple Distribution署名、プロファイル、Firebase設定、iPhone・iPad対応、日本語設定を照合。アップロード・審査提出は未実施 |
+| 本番設定 | Appleログインのビルド設定はNO。削除APIのGETは503で、アカウント削除の本番有効化は未完了。サポートの連絡手段はベータ利用者向け |
+| 動作検証 | iOS単体13件とWeb・iOS間のFirebaseエミュレーター往復テストが成功。iPhoneとiPadのシミュレーターで年間目標追加、予定月変更、感想登録、達成率の反映を確認。本番アカウントの検証とは別 |
+
+ビルド2のIPAのSHA-256は `b236e6bc0113a16b3c7ac3d1ea77f4276194fffab94deb937fcff45eeb740475`。再署名や再ビルドでは値が変わる。アーカイブにはアプリ本体のdSYMのみ。ビルド1で警告のあったFirebase関連5フレームワークのdSYM不足は残る。
+
+```sh
+bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 2 off
+```
+
+第4引数は期待するAppleログインの署名設定。設定完了後のビルドでは on に変更し、[Apple認証の実機検証](../ios/questBoard/FIREBASE.md)と[アカウント削除の有効化条件](account-deletion.md)を確認する。ローカル検査ではAppleのサーバー側の審査結果、認証の成功、クラウドの削除完了は判定できない。
+
+## これまでの検証履歴
+
+
 ## 判定
 
 Web は公開済み。新規ユーザーへの告知拡大は、下記 P0 の実サービス検証後に判断する。iOS は端末保存とWeb版人生リストの操作に対応した開発版。App Store 提出は保留する。P0 は公開前に解消、P1 は一般配信前の優先改善、P2 は継続改善を示す。
