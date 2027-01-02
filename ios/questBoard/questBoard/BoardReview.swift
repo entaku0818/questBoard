@@ -63,7 +63,7 @@ struct BoardReview: View {
     let fixtures: [AnnualGoal]?
     @Environment(\.dismiss) private var dismiss
     @State private var month = 0
-    @State private var hidden = false
+    @SceneStorage("review.hideGoalTitles") private var hidden = false
     @State private var loaded: (month: Int, goals: [AnnualGoal])?
     @State private var failed = false
     @State private var retry = 0
@@ -91,7 +91,7 @@ struct BoardReview: View {
                                 .accessibilityElement().accessibilityLabel(summary.caption)
                                 .accessibilityIdentifier("reviewPreview")
                             Toggle("目標名を隠す", isOn: $hidden).accessibilityIdentifier("hideReviewTitles")
-                            Text("達成日の新しい順に最大4件の目標名を表示します。写真や感想は画像に入りません。")
+                            Text(hidden ? "目標名・写真・感想は画像に入りません。" : "達成日の新しい順に最大4件の目標名を表示します。写真や感想は画像に入りません。")
                                 .font(.footnote).foregroundStyle(.secondary)
                             ShareLink(item: image, preview: SharePreview(summary.heading, image: image)) {
                                 Label("画像をシェア", systemImage: "square.and.arrow.up")
