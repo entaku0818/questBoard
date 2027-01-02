@@ -301,7 +301,8 @@ final class StoreScreenshots: XCTestCase {
         capture("02-Steps", when: app.buttons["saveGoal"])
         app.buttons["閉じる"].tap()
         app.buttons["自分で焼いたパンで朝食をシェア"].tap()
-        capture("04-Share", when: app.buttons["closeShare"])
+        XCTAssertTrue(app.switches["hideAchievementTitle"].firstMatch.waitForExistence(timeout: 5))
+        capture("04-Share", when: app.buttons["shareImage"])
         app.buttons["closeShare"].tap()
         app.buttons["年間ボード・Web版の人生リスト"].tap()
         let annual = app.buttons["年間ボード"]

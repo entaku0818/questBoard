@@ -64,6 +64,12 @@ struct AchievementCard: View {
 struct AchievementPreview: View {
     let title: String
     @Environment(\.dismiss) private var dismiss
+    private var previewWidth: CGFloat {
+        #if os(iOS)
+        if UIDevice.current.userInterfaceIdiom == .pad { return 300 }
+        #endif
+        return 420
+    }
     @State private var hideTitle = false
     @State private var rendered: (title: String, image: CGImage)?
     private var card: AchievementCard { AchievementCard(title: title, hideTitle: hideTitle) }
@@ -74,7 +80,7 @@ struct AchievementPreview: View {
                 VStack(spacing: 20) {
                     if let rendered, rendered.title == card.title {
                         let image = Image(decorative: rendered.image, scale: 3)
-                        image.resizable().scaledToFit().frame(maxWidth: 420)
+                        image.resizable().scaledToFit().frame(maxWidth: previewWidth)
                             .clipShape(RoundedRectangle(cornerRadius: 18))
                             .accessibilityElement().accessibilityLabel("叶えたこと、" + rendered.title)
                             .accessibilityIdentifier("achievementPreview")
