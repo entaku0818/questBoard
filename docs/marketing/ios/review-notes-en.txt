@@ -1,0 +1,11 @@
+QuestBoard is a Japanese goal planner. The local life list and the cloud lists are separate.
+
+Without signing in
+1. Open 人生リスト (Life List). Tap +, enter a goal such as "Read a book", and tap 保存 (Save).
+2. Tap the circle beside the goal to mark it complete. Use the share icon on the completed row to preview its card. You can dismiss the preview without posting.
+
+With the review account
+1. Open 年間ボード・Web版の人生リスト from the Life List. Sign in with the review account provided in App Review Information.
+2. Open 年間ボード (Annual Board). Tap 目標を追加, enter one goal per line and tap the button showing the number of goals to add. Choose a planned month.
+3. Tap 達成を記録. Enter a note and optionally choose a photo using 写真を選ぶ. Tap 保存. The completion rate updates. Use 記録を編集 to revisit the entry.
+4. Return to the cloud lists. Select a local goal and confirm the addition to the web life list. This creates a separate copy. Later changes to the local item do not edit that copy.
