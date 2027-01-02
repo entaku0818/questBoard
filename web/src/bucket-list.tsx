@@ -104,8 +104,9 @@ export default function BucketList({ planned, plan }: {
   const [rapidInput, setRapidInput] = useState(() => {
     try { return localStorage.getItem(draftPrefix+'rapid') ?? '' } catch { return '' }
   })
-  function writeDraft(key:string, value:string) {
+  function writeDraft(key:string, value:string, expected?:string) {
     try {
+      if (expected !== undefined && localStorage.getItem(draftPrefix+key) !== expected) return
       if (value) localStorage.setItem(draftPrefix+key,value)
       else localStorage.removeItem(draftPrefix+key)
       setDraftError('')
@@ -225,7 +226,7 @@ export default function BucketList({ planned, plan }: {
     const saved = () => {
       if (draftKey) {
         setPendingDraft(null)
-        writeDraft(draftKey, '')
+        writeDraft(draftKey, '', draftKey.startsWith('action:') ? actionInputs[draftPrefix+draftKey] : undefined)
       }
       onSaved?.()
       return true
@@ -321,7 +322,10 @@ export default function BucketList({ planned, plan }: {
   }
 
   const confirmDelete = (id) => {
-    saveItems(items.filter((item) => item.id !== id), undefined, () => writeDraft(formKey(id),''))
+    saveItems(items.filter((item) => item.id !== id), undefined, () => {
+      writeDraft(formKey(id),'')
+      writeDraft('action:'+id,'')
+    })
     setDeletingId(null)
   }
 
@@ -353,8 +357,22 @@ export default function BucketList({ planned, plan }: {
   }
 
   // アクション（TODO）操作
-  function addAction(itemId) {
-    const text = (actionInputs[itemId] || '').trim()
+  function toggleActions(id:string) {
+    if (expandedId === id) { setExpandedId(null); return }
+    setExpandedId(id)
+    const key = draftPrefix+'action:'+id
+    if (actionInputs[key] !== undefined) return
+    try {
+      const text = localStorage.getItem(key)
+      if (text) setActionInputs(current => ({...current, [key]:text}))
+    } catch { setDraftError('アクションの下書きを読み込めませんでした。') }
+  }
+
+  function addAction(itemId:string) {
+    if (pendingDraft) return
+    const draftKey = 'action:'+itemId
+    const key = draftPrefix+draftKey
+    const text = (actionInputs[key] || '').trim()
     if (!text) return
     const withAction = items.map((i) => i.id !== itemId ? i : {
       ...i,
@@ -365,8 +383,8 @@ export default function BucketList({ planned, plan }: {
       if (i.id !== itemId || i.status !== '未着手') return i
       return { ...i, status: '進行中' as Status }
     })
-    saveItems(withStatus, undefined, () => {
-      setActionInputs(current => current[itemId] === actionInputs[itemId] ? {...current, [itemId]: ''} : current)
+    saveItems(withStatus, draftKey, () => {
+      setActionInputs(current => current[key] === actionInputs[key] ? {...current, [key]: ''} : current)
     })
   }
 
@@ -720,7 +738,7 @@ export default function BucketList({ planned, plan }: {
                 <button className="bucket-list__status-btn" onClick={() => toggleStatus(item.id)} aria-label={item.title + "のステータスを変更"} title="ステータスを変更">
                   {item.status === '完了' ? '✓' : item.status === '進行中' ? '◐' : ''}
                 </button>
-                <div className="bucket-list__item-body" onClick={() => setExpandedId(expandedId === item.id ? null : item.id)} style={{ cursor: 'pointer' }}>
+                <div className="bucket-list__item-body" onClick={() => toggleActions(item.id)} style={{ cursor: 'pointer' }}>
                   <span className="bucket-list__item-title" style={item.status === '完了' ? { textDecoration: 'line-through' } : undefined}>{item.title}</span>
                   <div className="bucket-list__item-meta">
                     <span className="bucket-list__tag">{item.category}</span>
@@ -743,7 +761,7 @@ export default function BucketList({ planned, plan }: {
                   </div>
                 </div>
                 <div className="bucket-list__item-actions">
-                  <button className="btn btn--icon" onClick={() => setExpandedId(expandedId === item.id ? null : item.id)} title="アクションを見る">
+                  <button className="btn btn--icon" onClick={() => toggleActions(item.id)} aria-expanded={expandedId === item.id} aria-label={item.title + "のアクション"} title="アクションを見る">
                     {expandedId === item.id ? '−' : '＋'}
                   </button>
                   <button className="btn btn--icon" onClick={() => handleEdit(item)} title="編集">編集</button>
@@ -775,12 +793,21 @@ export default function BucketList({ planned, plan }: {
                     <input
                       type="text"
                       placeholder="アクションを追加... (Enter)"
-                      value={actionInputs[item.id] || ''}
-                      onChange={(e) => setActionInputs({ ...actionInputs, [item.id]: e.target.value })}
+                      aria-label={item.title + "にアクションを追加"}
+                      disabled={pendingDraft === 'action:'+item.id}
+                      enterKeyHint="done"
+                      value={actionInputs[draftPrefix+'action:'+item.id] ?? ''}
+                      onChange={e => {
+                        const text = e.target.value
+                        setActionInputs(current => ({...current, [draftPrefix+'action:'+item.id]:text}))
+                        writeDraft('action:'+item.id, text)
+                      }}
                       onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229 && addAction(item.id)}
                       maxLength={100}
                     />
-                    <button onClick={() => addAction(item.id)}>追加</button>
+                    <button disabled={!!pendingDraft} onClick={() => addAction(item.id)}>
+                      {pendingDraft === 'action:'+item.id ? '保存中…' : '追加'}
+                    </button>
                   </div>
                 </div>
               )}

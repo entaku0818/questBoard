@@ -116,6 +116,20 @@ test.skipIf(!host)('Firestoreで所有者・別端末・別アカウントと公
     await updateDoc(peer,{bucketList:[first,second]})
     const life = render(<BucketList/>)
     await screen.findByText('読書')
+    fireEvent.click(screen.getByLabelText('旅のアクション'))
+    const action = screen.getByLabelText('旅にアクションを追加')
+    const actionKey = 'questboard-life-draft:'+JSON.stringify(uid)+':action:a'
+    fireEvent.change(action,{target:{value:'宿を予約'}})
+    expect(localStorage.getItem(actionKey)).toBe('宿を予約')
+    connections.beforeTransaction = async () => { localStorage.setItem(actionKey,'別タブの入力') }
+    fireEvent.keyDown(action,{key:'Enter'})
+    expect(action).toBeDisabled()
+    await waitFor(()=>expect(action).toHaveValue(''),{timeout:8000})
+    expect(localStorage.getItem(actionKey)).toBe('別タブの入力')
+    expect((await getDoc(peer)).data()?.bucketList[0].actions).toMatchObject([{text:'宿を予約'}])
+    fireEvent.click(screen.getByLabelText('旅のアクション'))
+    await updateDoc(peer,{bucketList:[first,second]})
+    await waitFor(()=>expect(screen.queryByText('⚡ 0/1')).toBeNull())
     fireEvent.click(screen.getAllByTitle('編集')[0])
     fireEvent.change(screen.getByPlaceholderText('メモ'),{target:{value:'旅のメモ'}})
     // A second client changes the order, edits another row and adds a goal after submit.

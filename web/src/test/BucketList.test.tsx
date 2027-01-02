@@ -152,3 +152,33 @@ test('最後のアクションを未完了に戻すと人生リストを進行�
   expect(read().status).toBe('完了')
   expect(read().beforeCheck).toBeUndefined()
 })
+
+test('アクション下書きは目標ごとに復元し、変換中や保存失敗時は消さない', () => {
+  localStorage.clear()
+  const key = 'questboard-bucket-list'
+  localStorage.setItem(key, JSON.stringify(['旅行','読書'].map((title,id) => ({
+    id:String(id), title, status:'未着手', category:'その他', notes:'', deadline:'', createdAt:'2027-01-01'
+  }))))
+  const input = () => screen.getByPlaceholderText(/アクションを追加/)
+  const open = (name:string) => fireEvent.click(screen.getByText(name,{selector:'.bucket-list__item-title'}))
+  const view = render(<BucketList/>)
+  open('旅行')
+  fireEvent.change(input(),{target:{value:'宿を探す'}})
+  fireEvent.keyDown(input(),{key:'Enter',isComposing:true})
+  expect(input()).toHaveValue('宿を探す')
+  open('読書')
+  expect(input()).toHaveValue('')
+  view.unmount()
+  render(<BucketList/>)
+  open('旅行')
+  expect(input()).toHaveValue('宿を探す')
+  const set = vi.spyOn(Storage.prototype,'setItem').mockImplementationOnce(()=>{throw new Error('quota')})
+  fireEvent.keyDown(input(),{key:'Enter'})
+  set.mockRestore()
+  expect(input()).toHaveValue('宿を探す')
+  expect(screen.getByRole('alert')).toHaveTextContent('保存できませんでした')
+  fireEvent.keyDown(input(),{key:'Enter'})
+  expect(input()).toHaveValue('')
+  expect(localStorage.getItem('questboard-life-draft:null:action:0')).toBeNull()
+  expect(JSON.parse(localStorage.getItem(key)!)[0].actions).toMatchObject([{text:'宿を探す'}])
+})
