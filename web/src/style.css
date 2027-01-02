@@ -2508,7 +2508,14 @@ html:has(.app.board-app), body:has(.app.board-app) {
 .board-app .goal-row input[aria-invalid=true] { border-color:#ae352b; }
 .board-app .goal-inputs button { color:var(--accent); cursor:pointer; font-weight:600; }
 .board-app .goal-row button { flex:0 0 46px; padding:0; font-size:20px; }
-.board-app .goal-inputs > button { background:var(--accent-bg); font-size:14px; }
+.board-app .goal-input-actions { display:flex; gap:8px; }
+.board-app .goal-input-actions button { flex:1; background:var(--accent-bg); font-size:14px; }
+.board-app .goal-input-actions .goal-input-done { display:none; }
+html[data-board-keyboard] .app.board-app::after { height:0; }
+html[data-board-keyboard] .app.board-app .welcome-dialog { border-bottom-width:0; }
+html[data-board-keyboard] .board-app .goal-input-actions .goal-input-done {
+  display:block; flex:0 0 auto; width:auto; background:var(--accent); color:white;
+}
 .board-app .annual-add > button, .board-app .onboarding__add-btn { flex:1; }
 
 .overview > p { font-size:14px; color:var(--text-muted); margin:12px 0; }

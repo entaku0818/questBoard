@@ -47,6 +47,11 @@ export default function GoalInputs({ rows, change, limit = 150, firstRef, autoFo
         onClick={() => focus(rows.filter((_,j) => j !== i), Math.min(i, rows.length-2))}>×</button>}
     </div>)}
     {rows.some(t => t.trim().length > limit) && <small role="alert">目標は1件{limit}文字以内で入力してください。</small>}
-    <button type="button" onClick={() => focus([...rows,''], rows.length)}>＋ 目標を追加</button>
+    <div className="goal-input-actions">
+      <button type="button" onClick={() => focus([...rows,''], rows.length)}>＋ 目標を追加</button>
+      <button type="button" className="goal-input-done" onClick={() => {
+        group.current?.querySelector<HTMLInputElement>('input:focus')?.blur()
+      }}>入力完了</button>
+    </div>
   </div>
 }

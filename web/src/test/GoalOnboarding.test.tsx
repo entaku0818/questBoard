@@ -162,3 +162,17 @@ test.each([
   expect(screen.getByText('写真集を作る')).toBeVisible()
   expect(screen.getByRole('button',{name:/Google/})).toBeEnabled()
 })
+
+test('入力完了でフォーカスだけを外し、次へ進むまで下書きと入力画面を保つ', () => {
+  const finish = vi.fn()
+  render(<GoalOnboarding onFinish={finish}/>)
+  const field = screen.getByLabelText('目標 1')
+  field.focus()
+  fireEvent.change(field,{target:{value:'散歩'}})
+  fireEvent.click(screen.getByText('入力完了'))
+  expect(field).not.toHaveFocus()
+  expect(field).toHaveValue('散歩')
+  expect(localStorage.getItem('questboard-welcome-draft')).toContain('散歩')
+  expect(screen.getByText('次へ')).toBeEnabled()
+  expect(finish).not.toHaveBeenCalled()
+})

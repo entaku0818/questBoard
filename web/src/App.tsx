@@ -74,7 +74,17 @@ export default function App() {
   }, [color])
 
   useLayoutEffect(() => {
+    const viewport = window.visualViewport
+    function updateKeyboard() {
+      // Safari moves fixed bottom elements above its keyboard. Exclude pinch zoom.
+      const open = viewport && viewport.scale === 1 && window.innerHeight - viewport.height > 120
+      document.documentElement.toggleAttribute('data-board-keyboard', !!open)
+    }
+    viewport?.addEventListener('resize', updateKeyboard)
+    updateKeyboard()
     return () => {
+      viewport?.removeEventListener('resize', updateKeyboard)
+      document.documentElement.removeAttribute('data-board-keyboard')
       document.querySelector('meta[name="theme-color"]')?.remove()
       document.documentElement.style.removeProperty('--board-edge')
     }
