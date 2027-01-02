@@ -45,6 +45,26 @@ final class CloudEmulatorTests: XCTestCase {
         let past = try await ref.collection("annual").whereField("year", isEqualTo: 2026).getDocuments(source: .server)
         let records = try past.documents.map { try AnnualGoal.decode($0.data(), key: $0.documentID) }
         try await ref.collection("annual").document("2026-late").updateData(["date": "2026-12-31"])
+        let source = ref.collection("annual").document("2026-carry")
+        let target = ref.collection("annual").document("2027-carry")
+        for (field, value) in [("bucketId", "web"), ("photo", "changed"), ("note", "別端末のメモ")] {
+            try await source.updateData([field: value])
+            do {
+                _ = try await AnnualGoal.carry(records, year: 2026, db: db, uid: uid)
+                XCTFail("Copied a record after its \(field) changed")
+            } catch {
+                XCTAssertEqual((error as NSError).code, CocoaError.fileReadUnknown.rawValue)
+            }
+            let untouched = try await target.getDocument(source: .server)
+            XCTAssertFalse(untouched.exists)
+            let edited = try await source.getDocument(source: .server)
+            XCTAssertEqual(edited.data()?[field] as? String, value)
+            if field == "bucketId" {
+                try await source.updateData([field: "other"])
+            } else {
+                try await source.updateData([field: FieldValue.delete()])
+            }
+        }
         let copied = try await AnnualGoal.carry(records, year: 2026, db: db, uid: uid)
         XCTAssertEqual(copied, 1)
         let repeated = try await AnnualGoal.carry(records, year: 2026, db: db, uid: uid)

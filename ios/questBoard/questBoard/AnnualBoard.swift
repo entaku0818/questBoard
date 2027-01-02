@@ -38,7 +38,9 @@ nonisolated struct AnnualGoal: Codable, Identifiable {
                     guard var data = source.data() else { continue }
                     let latest = try Self.decode(data, key: source.documentID)
                     guard !latest.done else { continue }
-                    guard latest.title == goal.title, latest.month == goal.month else {
+                    guard latest.title == goal.title, latest.month == goal.month,
+                          latest.bucketId == goal.bucketId, latest.note == goal.note,
+                          latest.photo == goal.photo else {
                         throw CocoaError(.fileReadUnknown)
                     }
                     data["year"] = year + 1
