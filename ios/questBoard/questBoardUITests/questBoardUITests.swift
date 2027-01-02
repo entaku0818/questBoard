@@ -53,6 +53,9 @@ final class QuestBoardUITests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertEqual(note.value as? String, "Sunrise")
         let confirm = app.buttons["保存先を確認"]
+        for _ in 0..<4 where !confirm.isHittable {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        }
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         confirm.tap()
         app.buttons["キャンセル"].tap()
@@ -216,10 +219,9 @@ extension QuestBoardUITests {
         app.launchArguments = ["-QuestUITest", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
         let device = XCUIDevice.shared
-        let original = device.orientation
         let appearance = device.appearance
         defer {
-            device.orientation = original.isLandscape ? original : .portrait
+            device.orientation = .portrait
             device.appearance = appearance
         }
         device.appearance = .dark
@@ -229,9 +231,12 @@ extension QuestBoardUITests {
         XCTAssertTrue(guide.waitForExistence(timeout: 8))
         try XCTSkipUnless(app.frame.width > app.frame.height, "Requires a landscape window")
         let sample = app.buttons["useSuggestion"]
-        for _ in 0..<6 {
+        let list = app.collectionViews.firstMatch
+        for _ in 0..<12 {
             if sample.isHittable { break }
-            app.swipeUp()
+            let start = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.78))
+            let end = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.32))
+            start.press(forDuration: 0.05, thenDragTo: end)
         }
         XCTAssertTrue(sample.isHittable)
         XCTAssertEqual(device.appearance, .dark)
