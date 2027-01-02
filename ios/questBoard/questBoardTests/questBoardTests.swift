@@ -211,3 +211,16 @@ extension QuestBoardTests {
     }
 }
 #endif
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test func deletionRequiresExplicitAvailability() throws {
+        let endpoint = try #require(URL(string: "https://example.test/api/account"))
+        for status in [200, 204, 401, 404, 503] {
+            let response = try #require(HTTPURLResponse(url: endpoint, statusCode: status, httpVersion: nil, headerFields: nil))
+            #expect(CloudLife.canStartDeletion(response, endpoint: endpoint) == (status == 204))
+            #expect(!CloudLife.canStartDeletion(response, endpoint: endpoint.appendingPathComponent("redirect")))
+        }
+    }
+}
+#endif

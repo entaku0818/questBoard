@@ -210,16 +210,23 @@ struct CloudLife: View {
         user = account
     }
 
+    nonisolated static func canStartDeletion(_ response: URLResponse, endpoint: URL) -> Bool {
+        response.url == endpoint && (response as? HTTPURLResponse)?.statusCode == 204
+    }
+
     private func deleteAccount(_ account: User) async {
         var sent = false
         do {
+            let endpoint = URL(string: "https://myquestboard.entaku.app/api/account")!
+            var check = URLRequest(url: endpoint, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 10)
+            check.httpShouldHandleCookies = false
+            let availability = try? await URLSession.shared.data(for: check).1
+            guard let availability, Self.canStartDeletion(availability, endpoint: endpoint) else {
+                deletionNotice = "現在、削除機能を利用できません。データは削除されていません。時間をおいて再度お試しください。"
+                return
+            }
+            guard Auth.auth().currentUser?.uid == account.uid else { throw Failure.invalid }
             if account.providerData.contains(where: { $0.providerID == "apple.com" }) {
-                let endpoint = URL(string: "https://myquestboard.entaku.app/api/account")!
-                let (_, status) = try await URLSession.shared.data(from: endpoint)
-                guard (status as? HTTPURLResponse)?.statusCode == 204, status.url == endpoint else {
-                    deletionNotice = "削除機能に接続できません。削除は開始していません。"
-                    return
-                }
                 let attempt = AppleLoginAttempt()
                 let request = ASAuthorizationAppleIDProvider().createRequest()
                 request.nonce = attempt.digest
@@ -235,7 +242,7 @@ struct CloudLife: View {
             }
             let token = try await account.getIDToken(forcingRefresh: true)
             guard Auth.auth().currentUser?.uid == account.uid else { throw Failure.invalid }
-            var request = URLRequest(url: URL(string: "https://myquestboard.entaku.app/api/account")!)
+            var request = URLRequest(url: endpoint)
             request.httpMethod = "DELETE"
             request.timeoutInterval = 75
             request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
