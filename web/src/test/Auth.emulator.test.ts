@@ -4,7 +4,7 @@ import { promisify } from 'node:util'
 import { expect, test, vi } from 'vitest'
 import { initializeApp, deleteApp } from 'firebase/app'
 import { connectAuthEmulator, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { connectFirestoreEmulator, doc, getDocFromServer, getFirestore, setDoc, terminate, updateDoc } from 'firebase/firestore'
+import { connectFirestoreEmulator, disableNetwork, enableNetwork, doc, getDocFromCache, getDocFromServer, getFirestore, setDoc, terminate, updateDoc } from 'firebase/firestore'
 import { initializeApp as initAdmin, deleteApp as deleteAdmin } from 'firebase-admin/app'
 import { getAuth as adminAuth } from 'firebase-admin/auth'
 import { recordUsage, getStats } from '../../app/admin/stats'
@@ -22,7 +22,7 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
   }
   const projectId = 'demo-questboard'
   const admin = initAdmin({ projectId })
-  const clients = [0, 1].map(index => {
+  const clients = [0, 1, 2].map(index => {
     const app = initializeApp({ projectId, apiKey: 'demo-key' }, 'device-' + index)
     const auth = getAuth(app)
     connectAuthEmulator(auth, 'http://' + authHost, { disableWarnings: true })
@@ -30,7 +30,7 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     connectFirestoreEmulator(db, '127.0.0.1', Number(dbHost?.split(':')[1]))
     return { app, auth, db }
   })
-  const [first, second] = clients
+  const [first, second, offline] = clients
   const email = crypto.randomUUID() + '@example.test'
   const password = crypto.randomUUID()
   try {
@@ -70,6 +70,21 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     await setDoc(annual, { photo: 'test-photo' })
     await setDoc(doc(first.db,'users',owner), {lifeShare:{token:link,items:[item]}})
     expect((await read()).status).toBe(200)
+    // Another signed-in device edits both lists before learning of deletion.
+    const peer = await signInWithEmailAndPassword(offline.auth, 'delete-' + email, password)
+    expect(peer.user.uid).toBe(owner)
+    const peerLife = doc(offline.db, 'users', owner)
+    const peerAnnual = doc(offline.db, annual.path)
+    expect((await getDocFromServer(peerAnnual)).data()?.photo).toBe('test-photo')
+    expect((await getDocFromServer(peerLife)).exists()).toBe(true)
+    await disableNetwork(offline.db)
+    const queued = Promise.allSettled([
+      setDoc(peerLife, {bucketList:[item], lifeShare:{token:link,items:[item]}}),
+      setDoc(peerAnnual, {photo:'offline-photo'}),
+    ])
+    for (const entry of [peerLife, peerAnnual]) {
+      expect((await getDocFromCache(entry)).metadata.hasPendingWrites).toBe(true)
+    }
     expect(await recordUsage(fresh,'visit')).toBe(true)
     await expect(setDoc(doc(first.db,'deletedAccounts',owner),{})).rejects.toMatchObject({code:'permission-denied'})
     vi.stubEnv('QUESTBOARD_ACCOUNT_DELETION','disabled')
@@ -137,6 +152,13 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     expect(expiry).toBeGreaterThan(Date.now())
     expect((await fence.get()).get('expiresAt')?.toMillis()).toBe(expiry)
     expect(lateResult.status).toBe(204)
+    await enableNetwork(offline.db)
+    const denied = {status:'rejected', reason:{code:'permission-denied'}}
+    expect(await queued).toMatchObject([denied, denied])
+    expect((await db.doc(peerLife.path).get()).exists).toBe(false)
+    for (const entry of [peerLife, peerAnnual]) {
+      await expect(getDocFromServer(entry)).rejects.toMatchObject({code:'permission-denied'})
+    }
     expect((await annualCollection.limit(1).get()).empty).toBe(true)
     expect((await db.doc(annual.path).get()).exists).toBe(false)
     expect((await read()).status).toBe(404)
