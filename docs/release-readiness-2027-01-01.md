@@ -26,6 +26,8 @@ bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 3 off /
 
 第4引数は期待するAppleログインの署名設定。設定完了後のビルドでは on に変更し、[Apple認証の実機検証](../ios/questBoard/FIREBASE.md)と[アカウント削除の有効化条件](account-deletion.md)を確認する。ローカル検査ではAppleのサーバー側の審査結果、認証の成功、クラウドの削除完了は判定できない。
 
+[ビルド3のApp Privacy申告案とSDK別の確認項目](marketing/ios/app-privacy-010.md)
+
 ## これまでの検証履歴
 
 
