@@ -2,7 +2,7 @@ QuestBoard is a Japanese goal planner. The local life list and the cloud lists a
 
 Without signing in
 1. Open 人生リスト (Life List). Tap +, enter a goal such as "Read a book", and tap 保存 (Save).
-2. Tap the circle beside the goal to mark it complete. Use the share icon on the completed row to preview its card. You can dismiss the preview without posting.
+2. Tap the circle beside the goal to mark it complete. Use the share icon on the completed row to preview its card. Turn on 目標名を隠す to replace the goal name with a generic achievement message. You can dismiss the preview without posting.
 
 With the review account
 1. Open 年間ボード・Web版の人生リスト from the Life List. Sign in with the review account provided in App Review Information.

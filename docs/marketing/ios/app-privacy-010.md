@@ -1,4 +1,4 @@
-# QuestBoard 0.1.0（3） App Privacy 申告案
+# QuestBoard 0.1.0（4） App Privacy 申告案
 
 2027年1月2日。App Store Connect の入力状況は未確認。日本語の[プライバシーポリシー](https://myquestboard.entaku.app/privacy)と[サポート](https://myquestboard.entaku.app/support)を提出候補とする。
 
