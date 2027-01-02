@@ -6,15 +6,18 @@
 
 | 対象 | 確認結果 |
 |---|---|
-| 0.1.0（1） | App Store Connect ID 6855270506。輸出コンプライアンス回答後にQuestBoard Internalでテスター1名、ビルド1件、テスト中を確認。端末でのインストール結果は未確認 |
+| 0.1.0（1） | App Store Connect ID 6855270506。輸出コンプライアンス回答後にQuestBoard Internalでテスター1名、ビルド1件、テスト中を確認。接続中のiPhoneで同一Bundle ID・バージョン・ビルド番号のインストールを確認。配布経路と実機での動作は未確認 |
 | 0.1.0（2） | Release ArchiveとApp Store Connect向けIPAのローカル書き出し成功。Apple Distribution署名、プロファイル、Firebase設定、iPhone・iPad対応、日本語設定を照合。アップロード・審査提出は未実施 |
+| 0.1.0（3） | 人生リストの手動達成保持と、達成記録の別項目の変更を統合する機能を含む。配布用IPAを書き出し、署名・プロファイル・Firebase設定・dSYM一致を確認。ローカルのみ。実機への上書き、アップロード、審査提出は未実施 |
 | 本番設定 | Appleログインのビルド設定はNO。削除APIのGETは503で、アカウント削除の本番有効化は未完了。サポートの連絡手段はベータ利用者向け |
-| 動作検証 | iOS単体13件とWeb・iOS間のFirebaseエミュレーター往復テストが成功。iPhoneとiPadのシミュレーターで年間目標追加、予定月変更、感想登録、達成率の反映を確認。本番アカウントの検証とは別 |
+| 動作検証 | iOS単体14件とWeb・iOS間のFirebaseエミュレーター往復テストが成功。iPhoneとiPadのシミュレーターで年間目標追加、予定月変更、感想登録、達成率の反映を確認。本番アカウントの検証とは別 |
+
+ビルド3のIPAのSHA-256は `897a637ac3c40715fa1abc14180caf05f83bd381faa8b9fbc161dc79e754895b`。本体のarm64 UUIDは `94BC2E8F-9587-30E3-B5E3-4AAD412BA08E`。dSYMのZIPから展開したDWARFとアーカイブ原本が一致。下記5件のSDKのUUIDと実行コードのない構成はビルド2と同じ。
 
 ビルド2のIPAのSHA-256は `b236e6bc0113a16b3c7ac3d1ea77f4276194fffab94deb937fcff45eeb740475`。再署名や再ビルドでは値が変わる。アーカイブにはアプリ本体のdSYMのみ。ビルド1で警告のあったFirebase関連5フレームワークのdSYM不足は残る。
 
 ```sh
-bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 2 off /path/to/questBoard.xcarchive
+bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 3 off /path/to/questBoard.xcarchive
 ```
 
 任意の第5引数でアーカイブを指定すると、IPAとdSYMのUUIDを照合する。ビルド2では本体のUUIDが一致し、ビルド1のアーカイブとの取り違えも検出。atosで grpc_init の関数名を復元できた。全SDKのソース行まで復元できる保証はない。
