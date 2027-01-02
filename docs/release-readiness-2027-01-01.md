@@ -14,8 +14,12 @@
 ビルド2のIPAのSHA-256は `b236e6bc0113a16b3c7ac3d1ea77f4276194fffab94deb937fcff45eeb740475`。再署名や再ビルドでは値が変わる。アーカイブにはアプリ本体のdSYMのみ。ビルド1で警告のあったFirebase関連5フレームワークのdSYM不足は残る。
 
 ```sh
-bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 2 off
+bash ios/questBoard/verify-distribution.sh /path/to/questBoard.ipa 0.1.0 2 off /path/to/questBoard.xcarchive
 ```
+
+任意の第5引数でアーカイブを指定すると、IPAとdSYMのUUIDを照合する。ビルド2では本体のUUIDが一致し、ビルド1のアーカイブとの取り違えも検出。atosで grpc_init の関数名を復元できた。全SDKのソース行まで復元できる保証はない。
+
+ビルド1の警告対象（FirebaseFirestoreInternal、absl、grpc、grpcpp、openssl_grpc）はビルド2でも同じUUID。5件とも __TEXT の __text が0バイトで、他の実行ファイルから動的リンクされず、PrivacyInfo.xcprivacyを含むため保持する。Apple側で再度警告される可能性あり。IPA内のプライバシーマニフェスト28件で追跡フラグが真のものは0件。申告時にはアプリで実際に同期するデータとSDKの利用設定も確認する。
 
 第4引数は期待するAppleログインの署名設定。設定完了後のビルドでは on に変更し、[Apple認証の実機検証](../ios/questBoard/FIREBASE.md)と[アカウント削除の有効化条件](account-deletion.md)を確認する。ローカル検査ではAppleのサーバー側の審査結果、認証の成功、クラウドの削除完了は判定できない。
 
