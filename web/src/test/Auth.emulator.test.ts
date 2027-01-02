@@ -8,7 +8,7 @@ import { getAuth as adminAuth } from 'firebase-admin/auth'
 import { recordUsage, getStats } from '../../app/admin/stats'
 import { GET } from '../../app/api/share/[uid]/route'
 
-import { DELETE } from '../../app/api/account/route'
+import { DELETE, GET as availability } from '../../app/api/account/route'
 import { getFirestore as adminDb } from 'firebase-admin/firestore'
 
 const authHost = process.env.FIREBASE_AUTH_EMULATOR_HOST
@@ -71,8 +71,10 @@ test.skipIf(!authHost)('ログイン・端末切替・公開停止・アカウ�
     expect(await recordUsage(fresh,'visit')).toBe(true)
     await expect(setDoc(doc(first.db,'deletedAccounts',owner),{})).rejects.toMatchObject({code:'permission-denied'})
     vi.stubEnv('QUESTBOARD_ACCOUNT_DELETION','disabled')
+    expect((await availability()).status).toBe(503)
     expect((await remove(owner,fresh)).status).toBe(501)
     vi.stubEnv('QUESTBOARD_ACCOUNT_DELETION','enabled')
+    expect((await availability()).status).toBe(204)
     expect((await remove(owner,'invalid')).status).toBe(401)
     expect((await remove(owner,token)).status).toBe(403)
     expect((await db.doc(annual.path).get()).exists).toBe(true)

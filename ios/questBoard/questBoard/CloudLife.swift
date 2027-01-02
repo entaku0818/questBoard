@@ -1,5 +1,7 @@
 #if os(iOS)
 import SwiftUI
+import AuthenticationServices
+import CryptoKit
 import FirebaseCore
 import FirebaseAuth
 import FirebaseFirestore
@@ -30,7 +32,28 @@ struct CloudFeed {
     }
 }
 
+nonisolated struct AppleLoginAttempt {
+    let nonce: String
+    var digest: String {
+        SHA256.hash(data: Data(nonce.utf8)).map { String(format: "%02x", $0) }.joined()
+    }
+
+    init() {
+        var random = SystemRandomNumberGenerator()
+        nonce = Data((0..<32).map { _ in UInt8.random(in: .min ... .max, using: &random) }).base64EncodedString()
+    }
+
+    func credential(_ apple: ASAuthorizationAppleIDCredential) throws -> AuthCredential {
+        guard let data = apple.identityToken, let token = String(data: data, encoding: .utf8),
+              !token.isEmpty else { throw CocoaError(.coderReadCorrupt) }
+        return OAuthProvider.appleCredential(withIDToken: token, rawNonce: nonce, fullName: nil)
+    }
+}
+
 struct CloudLife: View {
+    @Environment(\.authorizationController) private var authorizationController
+    @Environment(\.colorScheme) private var scheme
+    @State private var appleAttempt: AppleLoginAttempt?
     static var available: Bool { FirebaseApp.app() != nil }
     let local: [BucketItem]
     @Environment(\.dismiss) private var dismiss
@@ -96,7 +119,27 @@ struct CloudLife: View {
                     }
                     Button("再接続") { listen(user.uid) }
                 } else {
+                    #if QUEST_APPLE_LOGIN
+                    Text("年間ボードとクラウドの人生リストを利用できます。Web版でGoogleを使っている方は、同じGoogleアカウントを選んでください。Appleで始めると別のリストになる場合があります。端末の目標は自動送信されません。")
+                    SignInWithAppleButton(.signIn) { request in
+                        let attempt = AppleLoginAttempt()
+                        appleAttempt = attempt
+                        request.nonce = attempt.digest
+                        request.requestedScopes = [.email]
+                    } onCompletion: { result in
+                        guard let attempt = appleAttempt else { return }
+                        appleAttempt = nil
+                        if case .failure(let error) = result, (error as? ASAuthorizationError)?.code == .canceled { return }
+                        perform {
+                            guard let apple = try result.get().credential as? ASAuthorizationAppleIDCredential else { throw Failure.invalid }
+                            user = try await Auth.auth().signIn(with: attempt.credential(apple)).user
+                        }
+                    }
+                    .signInWithAppleButtonStyle(scheme == .dark ? .white : .black)
+                    .frame(height: 48)
+                    #else
                     Text("Web版と同じGoogleアカウントで、年間ボードの確認・予定月の変更や、人生リストの達成チェックができます。この端末の目標は自動で送信されません。")
+                    #endif
                     Button("Googleでログイン") { perform { try await login() } }
                 }
                 if let user {
@@ -110,8 +153,8 @@ struct CloudLife: View {
                             } message: {
                                 Text("""
                                 \(user.email ?? "ログイン中のアカウント")
-                                Googleで本人確認後、Web版を含む全年度の目標、写真、感想、共有リンク、訪問記録と、この端末の年間ボードの下書きを削除します。元に戻せません。
-                                端末用の人生リスト、他の端末の下書き、共有済み画像、Googleアカウントは残ります。
+                                本人確認後、Web版を含む全年度の目標、写真、感想、共有リンク、訪問記録と、この端末の年間ボードの下書きを削除します。元に戻せません。
+                                端末用の人生リスト、他の端末の下書き、共有済み画像、GoogleやAppleのアカウントは残ります。
                                 """)
                             }
                     }
@@ -170,8 +213,26 @@ struct CloudLife: View {
     private func deleteAccount(_ account: User) async {
         var sent = false
         do {
-            let credential = try await googleCredential()
-            try await account.reauthenticate(with: credential)
+            if account.providerData.contains(where: { $0.providerID == "apple.com" }) {
+                let endpoint = URL(string: "https://myquestboard.entaku.app/api/account")!
+                let (_, status) = try await URLSession.shared.data(from: endpoint)
+                guard (status as? HTTPURLResponse)?.statusCode == 204, status.url == endpoint else {
+                    deletionNotice = "削除機能に接続できません。削除は開始していません。"
+                    return
+                }
+                let attempt = AppleLoginAttempt()
+                let request = ASAuthorizationAppleIDProvider().createRequest()
+                request.nonce = attempt.digest
+                guard case .appleID(let apple) = try await authorizationController.performRequest(request),
+                      let data = apple.authorizationCode, let code = String(data: data, encoding: .utf8),
+                      !code.isEmpty else { throw Failure.invalid }
+                try await account.reauthenticate(with: attempt.credential(apple))
+                guard Auth.auth().currentUser?.uid == account.uid else { throw Failure.invalid }
+                try await Auth.auth().revokeToken(withAuthorizationCode: code)
+            } else {
+                let credential = try await googleCredential()
+                try await account.reauthenticate(with: credential)
+            }
             let token = try await account.getIDToken(forcingRefresh: true)
             guard Auth.auth().currentUser?.uid == account.uid else { throw Failure.invalid }
             var request = URLRequest(url: URL(string: "https://myquestboard.entaku.app/api/account")!)
@@ -190,7 +251,7 @@ struct CloudLife: View {
         } catch {
             deletionNotice = sent
                 ? "削除の完了を確認できませんでした。一部のデータが削除された可能性があります。再試行するか、サポートにお問い合わせください。"
-                : "本人確認が完了しなかったため、削除を開始していません。ログイン中のGoogleアカウントを選んでください。"
+                : "本人確認が完了しなかったため、削除を開始していません。ログイン時と同じアカウントで再度お試しください。"
             return
         }
         stopListening()

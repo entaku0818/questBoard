@@ -4,6 +4,14 @@ import { getAdminApp, getAdminDb } from '@/lib/firebase-admin'
 
 export const maxDuration = 60
 
+// Check availability before asking Apple to revoke the user's authorization.
+export async function GET() {
+  return new Response(null, {
+    status: process.env.QUESTBOARD_ACCOUNT_DELETION === 'enabled' ? 204 : 503,
+    headers: { 'Cache-Control': 'no-store' },
+  })
+}
+
 export async function DELETE(request: Request) {
   const reply = (status: number) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } })
   const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/)?.[1]

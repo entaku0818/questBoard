@@ -175,3 +175,17 @@ extension QuestBoardTests {
     }
 }
 #endif
+
+#if os(iOS)
+extension QuestBoardTests {
+    @Test func appleSignInUsesIndependentChallenges() {
+        let first = AppleLoginAttempt()
+        let second = AppleLoginAttempt()
+        #expect(first.nonce != second.nonce)
+        #expect(first.digest != second.digest)
+        #expect(first.digest.count == 64)
+        #expect(first.digest.allSatisfy { $0.isHexDigit && !$0.isUppercase })
+        #expect(Data(base64Encoded: first.nonce)?.count == 32)
+    }
+}
+#endif

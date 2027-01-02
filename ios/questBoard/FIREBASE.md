@@ -40,3 +40,13 @@ SIMULATOR_ID="<iPhoneシミュレータのUUID>" bash ios/questBoard/test-web-sy
 ## アーカイブ時の確認
 
 iPhone向けのArchiveで「Verify iOS archive Firebase settings」が実行される。アプリに含まれるGoogleService-Info.plistのBundle ID、プロジェクトID、アプリID、APIキーの有無、GoogleクライアントIDとAuthInfo.plistのURLスキームを確認する。失敗した場合は上記の設定取得手順とURLスキームを確認する。キーの有効性とGoogleログインの成功は実機で別途確認する。通常の開発ビルドは設定がなくても端末保存のみで使える。
+
+## Appleでサインインの有効化と検証
+
+通常のビルドでは QUESTBOARD_APPLE_LOGIN が NO。検証時に xcodebuild に QUESTBOARD_APPLE_LOGIN=YES を渡すと、iOSの署名に AppleLogin.entitlements を指定し、ログイン画面にAppleの標準ボタンを追加する。シミュレーターの単体テストでは実際のApple認証とFirebaseへの接続は検証できない。
+
+1. Apple Developerの com.entaku.questBoard でSign in with Appleを設定し、開発用と配布用のプロファイルを更新する。署名後にアプリとプロファイルの両方に com.apple.developer.applesignin が含まれることを確認する。
+2. Firebase AuthenticationのAppleプロバイダを設定する。アカウント削除時の認可取り消しに必要なOAuth設定も確認する。秘密鍵はリポジトリとアプリに含めない。
+3. 専用テストアカウントで、キャンセル、メールを非公開にした初回ログイン、ログアウト後の再ログインと同じ年間目標の復元を試す。既存のGoogle利用者には従来のログイン方法を案内する。Web版のログイン方法はGoogleのみ。別の認証先に自動で目標をコピーしない。
+4. [削除機能の有効化条件](../../docs/account-deletion.md)を満たした検証先で、削除をキャンセルした場合のデータ保全、本人確認、Apple認可取り消し、Firebaseのデータ削除を順に確認する。検証用ビルドでも削除先は本番のため、実在する利用者のアカウントで削除を試さない。
+5. 検証後、配布ビルドで設定をYESにして再アーカイブする。ストア原稿とサポートページのログイン手順を最終ビルドに合わせる。
