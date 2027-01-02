@@ -50,3 +50,11 @@ iPhone向けのArchiveで「Verify iOS archive Firebase settings」が実行さ�
 3. 専用テストアカウントで、キャンセル、メールを非公開にした初回ログイン、ログアウト後の再ログインと同じ年間目標の復元を試す。既存のGoogle利用者には従来のログイン方法を案内する。Web版のログイン方法はGoogleのみ。別の認証先に自動で目標をコピーしない。
 4. [削除機能の有効化条件](../../docs/account-deletion.md)を満たした検証先で、削除をキャンセルした場合のデータ保全、本人確認、Apple認可取り消し、Firebaseのデータ削除を順に確認する。検証用ビルドでも削除先は本番のため、実在する利用者のアカウントで削除を試さない。
 5. 検証後、配布ビルドで設定をYESにして再アーカイブする。ストア原稿とサポートページのログイン手順を最終ビルドに合わせる。
+
+## 提出前の本番設定チェック
+
+リポジトリ直下で `node web/scripts/release-check.mjs` を実行する。Web版の開発用依存と、対象プロジェクトを閲覧できるApplication Default Credentialsを使用する。認証プロバイダの名前・有効状態、公開中のFirestoreルールと手元のファイルの一致、削除APIのGETによる受付状態のみを読み取る。全項目が一致した場合のみ終了コード0。権限不足や一時障害も未確認として扱う。ルール差分は内容を確認してから反映する。
+
+2027年1月2日の照合結果はGoogle有効、Apple未登録（404）、公開ルールは所有者チェックのみ、削除APIは503。ビルド3のアーカイブと配布プロファイルにAppleログイン権限なし。QUESTBOARD_APPLE_LOGIN=YES でのシミュレーター単体テストは14件成功。実際のAppleログイン、認可取り消し、データ削除、配布署名は別途検証する。
+
+確認先は[Identity Platform のプロバイダ設定](https://cloud.google.com/identity-platform/docs/reference/rest/v2/projects.defaultSupportedIdpConfigs/get)、[Firebase Rules の公開情報](https://firebase.google.com/docs/reference/rules/rest/v1/projects.releases/get)と[ルール本体](https://firebase.google.com/docs/reference/rules/rest/v1/projects.rulesets/get)。
