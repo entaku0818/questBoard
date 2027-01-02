@@ -208,7 +208,20 @@ struct ContentView: View {
     }
 
     private func load() {
-        do { items = try store.load(); loaded = true }
+        do {
+            #if DEBUG
+            let process = ProcessInfo.processInfo
+            if process.arguments.contains("-QuestUITest"),
+               let run = process.environment["QUEST_RUN"], UUID(uuidString: run) != nil,
+               let sample = process.environment["QUEST_SAMPLE_LIST"],
+               !FileManager.default.fileExists(atPath: store.file.path) {
+                let seed = try JSONDecoder().decode(UserData.self, from: Data(sample.utf8))
+                try store.save(seed.bucketList)
+            }
+            #endif
+            items = try store.load()
+            loaded = true
+        }
         catch { self.error = true }
     }
 

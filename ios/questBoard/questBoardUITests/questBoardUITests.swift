@@ -236,3 +236,58 @@ extension QuestBoardUITests {
         XCTAssertTrue(app.buttons["屋久島で星空を見るを達成"].waitForExistence(timeout: 6))
     }
 }
+
+final class StoreScreenshots: XCTestCase {
+    @MainActor func testJapaneseScreens() throws {
+        continueAfterFailure = false
+        let device = XCUIDevice.shared
+        let appearance = device.appearance
+        let orientation = device.orientation
+        defer {
+            device.appearance = appearance
+            if orientation.isLandscape { device.orientation = orientation }
+        }
+        device.appearance = .light
+        device.orientation = .portrait
+        let app = XCUIApplication()
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        app.launchArguments = ["-QuestUITest", "-AppleLanguages", "(ja)", "-AppleLocale", "ja_JP"]
+        app.launchEnvironment["QUEST_RUN"] = UUID().uuidString
+        app.launchEnvironment["QUEST_SAMPLE_LIST"] = """
+        {"bucketList":[
+        {"id":"1","title":"屋久島で星空を見る","category":"旅行","status":"進行中","notes":"新月の夜に、海辺で天の川を眺めたい。","actions":[{"id":"a","text":"新月の日を調べる","done":true},{"id":"b","text":"海の近くの宿を探す","done":false}]},
+        {"id":"2","title":"自分で焼いたパンで朝食","category":"体験","status":"完了"},
+        {"id":"3","title":"家族のレシピを一冊にする","category":"創作","status":"進行中"},
+        {"id":"4","title":"朝の公園を一周する","category":"健康","status":"完了"},
+        {"id":"5","title":"陶芸でマグカップを作る","category":"体験"},
+        {"id":"6","title":"手話で自己紹介する","category":"学習"},
+        {"id":"7","title":"瀬戸内の島を自転車で巡る","category":"旅行"},
+        {"id":"8","title":"小さな読書会を開く","category":"体験"}]}
+        """
+        func capture(_ name: String, when element: XCUIElement) {
+            XCTAssertTrue(element.waitForExistence(timeout: 10))
+            XCTAssertTrue(element.isHittable)
+            let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            shot.name = name
+            shot.lifetime = .keepAlways
+            add(shot)
+        }
+        app.launch()
+        capture("01-Life", when: app.buttons["屋久島で星空を見るを達成"])
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@", "屋久島で星空を見る", "進行中")).firstMatch.tap()
+        capture("02-Steps", when: app.buttons["saveGoal"])
+        app.buttons["閉じる"].tap()
+        app.buttons["自分で焼いたパンで朝食をシェア"].tap()
+        capture("04-Share", when: app.buttons["closeShare"])
+        app.terminate()
+        app.launchEnvironment["QUEST_ANNUAL"] = """
+        [{"id":"a","year":\(year),"month":1,"title":"自分で焼いたパンで朝食","date":"\(year)-01-01","note":"焼きたての香りで家族が起きてきた。"},
+         {"id":"b","year":\(year),"month":1,"title":"朝の公園を一周する","date":"\(year)-01-02","note":"池の水面がきらきらしていた。"},
+         {"id":"c","year":\(year),"month":3,"title":"陶芸でマグカップを作る"},
+         {"id":"d","year":\(year),"month":7,"title":"屋久島で星空を見る"},
+         {"id":"e","year":\(year),"month":9,"title":"瀬戸内の島を自転車で巡る"}]
+        """
+        app.launch()
+        capture("03-Year", when: app.staticTexts["40%"])
+    }
+}
